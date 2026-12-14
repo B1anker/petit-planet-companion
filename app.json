@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "种星生态钟 · 果王笔记",
+    "navigationBarBackgroundColor": "#EEF2FF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F5F7FF"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

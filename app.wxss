@@ -1,0 +1,21 @@
+page {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(160deg, #eef2ff 0%, #fdf4ff 50%, #ecfdf5 100%);
+  color: #1e293b;
+  font-size: 26rpx;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+view, text, button, scroll-view {
+  box-sizing: border-box;
+}
+
+.card {
+  background: rgba(255, 253, 249, 0.95);
+  border-radius: 32rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12rpx 32rpx -12rpx rgba(79, 70, 229, 0.12);
+}
