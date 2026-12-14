@@ -1,0 +1,377 @@
+<view class="container">
+  <!-- 顶部星球横幅卡片 -->
+  <view class="hero-card">
+    <image class="hero-img" src="/assets/hero-planet.jpg" mode="aspectFill"></image>
+    <view class="hero-overlay">
+      <view class="badge-row">
+        <text class="badge badge-primary">S1 沐雪季</text>
+        <text class="badge badge-amber">每日 06:00 刷新</text>
+        <text class="badge badge-emerald">已点亮 {{caughtCount}} / {{totalCount}}</text>
+      </view>
+      <view class="hero-title">种星生态钟 · 果王杂交笔记</view>
+      <view class="hero-sub">当前时段活跃物种：{{activeNowCount}} 种可捕捞</view>
+    </view>
+  </view>
+
+  <!-- 实时时钟与倒计时栏 -->
+  <view class="card clock-bar">
+    <view class="clock-top">
+      <view class="clock-time-row">
+        <text class="clock-time">{{clockReadout}}</text>
+        <text class="mode-tag {{clockMode === 'realtime' ? 'mode-live' : 'mode-manual'}}">{{clockMode === 'realtime' ? '实时同步' : '手动推演'}}</text>
+      </view>
+      <view class="clock-actions">
+        <button class="btn-mini btn-dark" bindtap="openPosterModal">生成速报卡</button>
+        <button class="btn-mini btn-share" open-type="share">转发好友</button>
+      </view>
+    </view>
+    <view class="clock-countdown">{{resetCountdownText}}</view>
+  </view>
+
+  <!-- 顶部双主导航切换 (已按个人主体过审标准裁剪掉公开UGC发帖墙) -->
+  <view class="tab-bar">
+    <view class="tab-item {{activeTab === 'clock' ? 'tab-active' : ''}}" data-tab="clock" bindtap="onSwitchTab">
+      🎣 实时生态钟 ({{totalCount}})
+    </view>
+    <view class="tab-item {{activeTab === 'simulator' ? 'tab-active' : ''}}" data-tab="simulator" bindtap="onSwitchTab">
+      👑 九宫格果王模拟
+    </view>
+  </view>
+
+  <!-- ==================== 模块一：实时生态钟 ==================== -->
+  <view wx:if="{{activeTab === 'clock'}}">
+    <view class="card filter-card">
+      <!-- 搜索框（输入关键词自动全局检索全部 317 种图鉴） -->
+      <view class="search-wrap search-wrap-compact">
+        <input class="search-input" type="text" value="{{searchQuery}}" placeholder="全局搜索全部 317 种鱼虫海产（不受时段筛选限制）..." bindinput="onSearchInput" />
+        <view wx:if="{{searchQuery}}" class="search-clear" bindtap="onClearSearch">✕</view>
+      </view>
+
+      <!-- 外层精简：星球 / 星域（单行横向滚动） -->
+      <view class="inline-filter-row">
+        <text class="inline-filter-label">星球</text>
+        <scroll-view class="pill-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+          <view class="pill-scroll-inner">
+            <view class="pill pill-sm {{filterPlanet === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectPlanet">全部</view>
+            <view class="pill pill-sm {{filterPlanet === 'hexia' ? 'pill-on' : ''}}" data-val="hexia" bindtap="onSelectPlanet">🌿 禾夏可抓</view>
+            <view class="pill pill-sm {{filterPlanet === 'taffeh' ? 'pill-on' : ''}}" data-val="taffeh" bindtap="onSelectPlanet">🏜️ 塔法可抓</view>
+            <view class="pill pill-sm {{filterPlanet === 'hexia_only' ? 'pill-on' : ''}}" data-val="hexia_only" bindtap="onSelectPlanet">🌿 仅禾夏</view>
+            <view class="pill pill-sm {{filterPlanet === 'taffeh_only' ? 'pill-on' : ''}}" data-val="taffeh_only" bindtap="onSelectPlanet">🏜️ 仅塔法</view>
+            <view class="pill pill-sm {{filterPlanet === 'snowfall' ? 'pill-on' : ''}}" data-val="snowfall" bindtap="onSelectPlanet">❄️ 沐雪星域</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 外层精简：采集工具（单行） -->
+      <view class="inline-filter-row">
+        <text class="inline-filter-label">工具</text>
+        <scroll-view class="pill-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+          <view class="pill-scroll-inner">
+            <view class="pill pill-sm {{filterCat === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectCat">全部</view>
+            <view class="pill pill-sm {{filterCat === 'fish' ? 'pill-on' : ''}}" data-val="fish" bindtap="onSelectCat">🎣 钓鱼</view>
+            <view class="pill pill-sm {{filterCat === 'bug' ? 'pill-on' : ''}}" data-val="bug" bindtap="onSelectCat">🦋 捕虫</view>
+            <view class="pill pill-sm {{filterCat === 'sea' ? 'pill-on' : ''}}" data-val="sea" bindtap="onSelectCat">🦀 海滩赶海</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 常用状态开关 -->
+      <view class="toggle-row toggle-row-compact">
+        <view class="toggle-chip {{activeOnly ? 'toggle-on' : ''}}" bindtap="toggleActiveOnly">
+          {{activeOnly ? '☑' : '☐'}} 当前可抓
+        </view>
+        <view class="toggle-chip {{leavingSoonOnly ? 'toggle-amber' : ''}}" bindtap="toggleLeavingSoon">
+          {{leavingSoonOnly ? '☑' : '☐'}} 即将下线(≤2h)
+        </view>
+        <view class="toggle-chip {{uncaughtOnly ? 'toggle-emerald' : ''}}" bindtap="toggleUncaughtOnly">
+          {{uncaughtOnly ? '☑' : '☐'}} 仅看未点亮
+        </view>
+      </view>
+
+      <!-- 高级筛选折叠栏（折叠时用一行标签展示当前条件） -->
+      <view class="adv-bar" bindtap="toggleAdvancedFilters">
+        <scroll-view class="adv-summary-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+          <view class="adv-summary-inner">
+            <view wx:for="{{advancedSummaryTags}}" wx:key="key" class="adv-tag {{item.active ? 'adv-tag-on' : ''}}">
+              <text>{{item.text}}</text>
+              <text wx:if="{{item.removable}}" class="adv-tag-x" catchtap="onClearHabitat">✕</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="adv-toggle-btn">
+          <text>{{advancedExpanded ? '收起' : '高级筛选'}}</text>
+          <text class="adv-arrow">{{advancedExpanded ? '▴' : '▾'}}</text>
+        </view>
+      </view>
+
+      <!-- 可展开的高级筛选区：时段推演滑块 / 季节 / 天气 -->
+      <view wx:if="{{advancedExpanded}}" class="adv-panel">
+        <view class="section-row">
+          <text class="label-bold">查询时段：{{effectiveHourLabel}}</text>
+          <view class="seg-group">
+            <view class="seg-btn {{clockMode === 'realtime' ? 'seg-active' : ''}}" bindtap="setRealtimeMode">跟随现在</view>
+            <view class="seg-btn {{clockMode === 'manual' ? 'seg-active' : ''}}" bindtap="setManualMode">手动推演</view>
+          </view>
+        </view>
+
+        <slider min="0" max="23" value="{{effectiveHour}}" activeColor="#4f46e5" backgroundColor="#e2e8f0" block-size="20" bindchanging="onHourSliderChange" bindchange="onHourSliderChange" />
+
+        <view class="quick-hours">
+          <view class="qh-chip" data-hour="6" bindtap="onQuickHour">06:00 晨间刷新</view>
+          <view class="qh-chip" data-hour="13" bindtap="onQuickHour">13:00 午后晴光</view>
+          <view class="qh-chip" data-hour="18" bindtap="onQuickHour">18:00 黄昏赶海</view>
+          <view class="qh-chip" data-hour="2" bindtap="onQuickHour">02:00 深夜党</view>
+        </view>
+
+        <!-- 季节筛选 -->
+        <view class="filter-label">季节筛选</view>
+        <view class="pill-row">
+          <view class="pill {{filterSeason === 'winter' ? 'pill-on' : ''}}" data-val="winter" bindtap="onSelectSeason">S1 沐雪季(冬)</view>
+          <view class="pill {{filterSeason === 'spring' ? 'pill-on' : ''}}" data-val="spring" bindtap="onSelectSeason">春季</view>
+          <view class="pill {{filterSeason === 'summer' ? 'pill-on' : ''}}" data-val="summer" bindtap="onSelectSeason">夏季</view>
+          <view class="pill {{filterSeason === 'autumn' ? 'pill-on' : ''}}" data-val="autumn" bindtap="onSelectSeason">秋季</view>
+          <view class="pill {{filterSeason === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectSeason">全季节</view>
+        </view>
+
+        <!-- 天气筛选 -->
+        <view class="filter-label">星球天气 (露卡树 Lv.5 解锁天气变化)</view>
+        <view class="pill-row">
+          <view class="pill {{filterWeather === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectWeather">全部天气</view>
+          <view class="pill {{filterWeather === 'clear' ? 'pill-on' : ''}}" data-val="clear" bindtap="onSelectWeather">晴朗可抓</view>
+          <view class="pill {{filterWeather === 'snow' ? 'pill-on' : ''}}" data-val="snow" bindtap="onSelectWeather">❄️ 仅降雪限定</view>
+          <view class="pill {{filterWeather === 'rain' ? 'pill-on' : ''}}" data-val="rain" bindtap="onSelectWeather">🌧️ 仅降雨限定</view>
+        </view>
+
+        <!-- 栖息地筛选（随采集工具动态联动） -->
+        <view class="filter-label">栖息地筛选（点击卡片上的栖息地也可直接反查）</view>
+        <view class="pill-row">
+          <view wx:for="{{habitatOptions}}" wx:key="val" class="pill {{filterHabitat === item.val ? 'pill-on' : ''}}" data-val="{{item.val}}" bindtap="onSelectHabitat">{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="list-header">
+      <text class="list-count">{{searchQuery ? ('全局搜索找到 ' + filteredTotalCount + ' 种生物') : ('共筛选出 ' + filteredTotalCount + ' 种生物')}}</text>
+      <view class="list-actions">
+        <text class="sort-btn" bindtap="onToggleSortMode">{{sortMode === 'price_desc' ? '💰 按售价↓' : '📂 按工具分组'}}</text>
+        <text class="link-btn" bindtap="resetAllFilters">展开全部</text>
+      </view>
+    </view>
+
+    <!-- 空状态 -->
+    <view wx:if="{{filteredCreatures.length === 0}}" class="card empty-box">
+      <view class="empty-emoji">🌌</view>
+      <view class="empty-title">当前筛选时段下暂无出没记录</view>
+      <view class="empty-desc">展开上方「高级筛选」调整时段、季节或天气，或点击右上角「展开全部」查看完整图鉴。</view>
+    </view>
+
+    <!-- 物种卡片列表 -->
+    <view wx:for="{{filteredCreatures}}" wx:key="id" class="card creature-card {{item.isCaught ? 'card-caught' : ''}}">
+      <view class="cc-top">
+        <view class="cc-title-wrap">
+          <view class="cc-icon">{{item.catIcon}}</view>
+          <view>
+            <view class="cc-name">{{item.nameZh}}</view>
+            <view class="cc-en">{{item.nameEn}}</view>
+          </view>
+        </view>
+        <view class="status-pill {{item.statusCls}}">{{item.statusText}}</view>
+      </view>
+
+      <view class="cc-tags">
+        <text class="mini-tag tag-cat">{{item.catLabel}}</text>
+        <text class="mini-tag {{item.planetCls}}">{{item.planetLabel}}</text>
+        <text class="mini-tag {{item.tierCls}}">{{item.tier}}</text>
+        <text class="mini-tag tag-season">{{item.seasonLabel}}</text>
+        <text class="mini-tag tag-weather">{{item.weatherLabel}}</text>
+        <text class="mini-tag tag-price">{{item.priceText}}</text>
+        <text wx:if="{{item.sizeText}}" class="mini-tag tag-size">{{item.sizeText}}</text>
+      </view>
+
+      <!-- 24小时可视化刻度条 -->
+      <view class="timeline-box">
+        <view class="timeline-head">
+          <text>活跃窗口：{{item.hourSpanText}}</text>
+          <text class="timeline-sub">0h → 23h</text>
+        </view>
+        <view class="ticks-row">
+          <view wx:for="{{item.ticks}}" wx:for-item="tk" wx:key="h" class="tick {{tk.cls}}"></view>
+        </view>
+      </view>
+
+      <view class="cc-info">
+        <view class="habitat-line">
+          <text class="info-key">栖息位置：</text>
+          <view class="habitat-chip {{filterHabitat === item.habitat ? 'habitat-chip-on' : ''}}" data-habitat="{{item.habitat}}" bindtap="onSelectHabitatFromCard">
+            <text>📍 {{item.habitat}}</text>
+            <text class="habitat-chip-act">{{filterHabitat === item.habitat ? '✓ 已筛选' : '查同点位 ↗'}}</text>
+          </view>
+        </view>
+        <view class="info-tip"><text class="info-key">捕捞要点：</text>{{item.tip}}</view>
+      </view>
+
+      <view class="cc-foot">
+        <text class="{{item.verifyCls}}">{{item.verifyText}}</text>
+        <view class="cc-btns">
+          <view class="btn-feedback" data-name="{{item.nameZh}}" bindtap="copyFeedbackTemplate">复制纠错口令</view>
+          <view class="btn-catch {{item.isCaught ? 'btn-caught-on' : ''}}" data-id="{{item.id}}" bindtap="onToggleCaught">
+            {{item.isCaught ? '✓ 已点亮' : '+ 点亮图鉴'}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 分页加载更多 -->
+    <view wx:if="{{hasMore}}" class="load-more-wrap">
+      <button class="load-more-btn" bindtap="onLoadMore">加载更多物种（还有 {{remainingCount}} 种）</button>
+    </view>
+  </view>
+
+  <!-- ==================== 模块二：九宫格果王与花田模拟器 ==================== -->
+  <view wx:if="{{activeTab === 'simulator'}}">
+    <view class="card">
+      <view class="sim-title">🌱 果王（Dreamcrown）前置自检与农田计算</view>
+      <view class="sim-desc">许多新手摆对阵型却种不出果王，是因为尚未解锁耕种技能 Lv.6。</view>
+
+      <view class="toggle-row">
+        <view class="toggle-chip {{lucaLv2 ? 'toggle-emerald' : ''}}" bindtap="toggleLucaLv2">
+          {{lucaLv2 ? '☑' : '☐'}} 露卡树 ≥ Lv.2 (已开启耕种)
+        </view>
+        <view class="toggle-chip {{farmingLv6 ? 'toggle-amber' : ''}}" bindtap="toggleFarmingLv6">
+          {{farmingLv6 ? '☑' : '☐'}} 耕种技能 ≥ Lv.6 (果王变异资格)
+        </view>
+      </view>
+
+      <view wx:if="{{!farmingLv6}}" class="warn-banner">
+        ⚠️ 防踩坑提醒：未达到耕种技能 Lv.6 前，即便凑齐「饱满株 + 奇异株」并施高级肥也无法触发果王变异！请先用 Lv.2 堆肥箱种普通作物升级技能。
+      </view>
+
+      <view class="plot-calc-box">
+        <view class="section-row">
+          <text class="label-bold">露卡树 Lv.{{lucaSliderLv}}</text>
+          <text class="plot-badge">农田上限 {{farmPlotsLimit}} 格 (v1.0 上限90)</text>
+        </view>
+        <slider min="2" max="35" value="{{lucaSliderLv}}" activeColor="#059669" backgroundColor="#e2e8f0" block-size="20" bindchanging="onLucaSliderChange" bindchange="onLucaSliderChange" />
+      </view>
+    </view>
+
+    <!-- 作物选择与一键模板 -->
+    <view class="card">
+      <view class="filter-label">1. 点击切换培育目标作物（已收录全部 17 种农作物）</view>
+      <picker mode="selector" range="{{cropOptions}}" range-key="label" value="{{selectedCropIndex}}" bindchange="onCropChange">
+        <view class="picker-box">
+          <text>{{cropOptions[selectedCropIndex].label}}</text>
+          <text class="picker-arrow">切换 ▼</text>
+        </view>
+      </picker>
+      <view class="crop-meta-bar">
+        <text>获取途径：{{cropOptions[selectedCropIndex].unlock}}</text>
+        <text>图鉴分：残次5 / 普通10 / 饱满·奇异15 / 果王30</text>
+      </view>
+
+      <view class="filter-label">2. 一键套用标准培育阵型</view>
+      <view class="preset-grid">
+        <view class="preset-card" data-preset="stage1_plump" bindtap="onLoadPreset">
+          <view class="preset-name">① 刷饱满株 (2×3)</view>
+          <view class="preset-sub">6株同种 + 施高品质肥</view>
+        </view>
+        <view class="preset-card" data-preset="stage2_strange" bindtap="onLoadPreset">
+          <view class="preset-name">② 刷奇异株 (2×3)</view>
+          <view class="preset-sub">3株目标 + 3株异种相邻</view>
+        </view>
+        <view class="preset-card preset-gold" data-preset="stage3_2x2" bindtap="onLoadPreset">
+          <view class="preset-name">③ 省地果王阵 (2×2)</view>
+          <view class="preset-sub">1饱满+1奇异+2普通苗</view>
+        </view>
+        <view class="preset-card preset-green" data-preset="stage3_3x3" bindtap="onLoadPreset">
+          <view class="preset-name">④ 九宫格果王包边阵</view>
+          <view class="preset-sub">中心双母株+外圈普通苗</view>
+        </view>
+        <view class="preset-card preset-pink preset-full" data-preset="flower_dye" bindtap="onLoadPreset">
+          <view class="preset-name">🌸 染发花卉棋盘留空防退化阵 (3×3)</view>
+          <view class="preset-sub">同种花留空繁殖新色 · 留母本防过度采摘退回原色</view>
+        </view>
+      </view>
+
+      <view class="filter-label">3. 选择画笔自由点选下方九宫格</view>
+      <view class="brush-grid">
+        <view wx:for="{{brushes}}" wx:key="key" class="brush-item {{activeBrush === item.key ? 'brush-on' : ''}}" data-brush="{{item.key}}" bindtap="onSelectBrush">
+          {{item.icon}} {{item.label}}
+        </view>
+      </view>
+    </view>
+
+    <!-- 九宫格交互实验田 -->
+    <view class="card">
+      <view class="section-row">
+        <text class="label-bold">第 {{simDay}} 天 · 累计果王：{{crownHarvested}} 颗</text>
+        <text class="link-btn" bindtap="onClearGrid">清空实验田</text>
+      </view>
+
+      <view class="soil-grid">
+        <view wx:for="{{gridCellsView}}" wx:key="idx" class="soil-cell {{item.cellCls}}" data-idx="{{item.idx}}" bindtap="onTapCell">
+          <text wx:if="{{item.showProBadge}}" class="pro-tag">Pro肥</text>
+          <text class="cell-icon">{{item.icon}}</text>
+          <text class="cell-title">{{item.title}}</text>
+          <text class="cell-sub">{{item.sub}}</text>
+        </view>
+      </view>
+
+      <!-- 实时阵型诊断提示 -->
+      <view class="diag-box {{diagnostic.toneCls}}">
+        <view class="diag-title">{{diagnostic.title}}</view>
+        <view class="diag-desc">{{diagnostic.desc}}</view>
+      </view>
+
+      <view class="sim-btn-row">
+        <button class="btn-main btn-indigo" bindtap="onSimulateDawn">🌅 模拟次日 06:00 结算</button>
+        <button class="btn-main btn-emerald" bindtap="onSmartReplant">🔄 留母株·仅重播普通苗</button>
+      </view>
+
+      <!-- 染发花卉精算器 -->
+      <view class="dye-box">
+        <view class="section-row">
+          <text class="dye-title">🎨 染发花卉消耗精算 (单色每次需 30 朵)</text>
+          <view class="toggle-chip {{friendWater ? 'toggle-pink' : ''}}" bindtap="toggleFriendWater">
+            {{friendWater ? '☑' : '☐'}} 好友协力浇水
+          </view>
+        </view>
+        <view class="dye-ctrl-row">
+          <text>计划染发次数：</text>
+          <view class="stepper">
+            <view class="step-btn" data-delta="-1" bindtap="onStepDye">-</view>
+            <text class="step-num">{{dyeStylesCount}}</text>
+            <view class="step-btn" data-delta="1" bindtap="onStepDye">+</view>
+          </view>
+          <text class="dye-res">需 {{dyeTotalFlowers}} 朵 · 至少留 {{dyeMotherPlants}} 株母花不摘</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部非官方工具合规免责声明（提升个人主体过审率） -->
+  <view class="footer-note">
+    本工具为个人慢生活种田与采集时间记录小助手，所有数据仅保存在手机本地缓存，与任何游戏官方无隶属关系。
+  </view>
+
+  <!-- 速报分享弹窗 -->
+  <view wx:if="{{showPosterModal}}" class="modal-mask" bindtap="closePosterModal">
+    <view class="modal-body" catchtap="noop">
+      <view class="section-row">
+        <text class="sim-title">📋 今日采集与果王速报卡</text>
+        <text class="close-x" bindtap="closePosterModal">✕</text>
+      </view>
+      <view class="poster-box">
+        <view class="poster-sub">S1 沐雪季 · {{effectiveHourLabel}} 活跃清单</view>
+        <view wx:for="{{posterList}}" wx:key="id" class="poster-row">
+          <text>{{item.nameZh}} ({{item.catLabel}})</text>
+          <text class="poster-gold">{{item.hourSpanText}} · {{item.posterPrice}}</text>
+        </view>
+        <view class="poster-tip">
+          👑 果王口诀：先升耕种 Lv.6！2×3 纯种刷饱满株 + 混种刷奇异株 → 移栽相邻（切勿采摘！）+ 补 2 颗普通苗施 Pro 肥循环刷！
+        </view>
+      </view>
+      <button class="btn-main btn-indigo full-width" bindtap="copyViralText">一键复制小红书 / 微信群速报文案</button>
+    </view>
+  </view>
+</view>
