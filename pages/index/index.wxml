@@ -28,18 +28,18 @@
     <view class="clock-countdown">{{resetCountdownText}}</view>
   </view>
 
-  <!-- 顶部双主导航切换 (已按个人主体过审标准裁剪掉公开UGC发帖墙) -->
+  <!-- 顶部双主导航切换（果王模拟已拆至独立分包） -->
   <view class="tab-bar">
-    <view class="tab-item {{activeTab === 'clock' ? 'tab-active' : ''}}" data-tab="clock" bindtap="onSwitchTab">
+    <view class="tab-item tab-active">
       🎣 实时生态钟 ({{totalCount}})
     </view>
-    <view class="tab-item {{activeTab === 'simulator' ? 'tab-active' : ''}}" data-tab="simulator" bindtap="onSwitchTab">
+    <view class="tab-item" bindtap="onOpenSimulator">
       👑 九宫格果王模拟
     </view>
   </view>
 
-  <!-- ==================== 模块一：实时生态钟 ==================== -->
-  <view wx:if="{{activeTab === 'clock'}}">
+  <!-- ==================== 实时生态钟 ==================== -->
+  <view>
     <view class="card filter-card">
       <!-- 搜索框（输入关键词自动全局检索全部 317 种图鉴） -->
       <view class="search-wrap search-wrap-compact">
@@ -169,7 +169,10 @@
     <view wx:for="{{filteredCreatures}}" wx:key="id" class="card creature-card {{item.isCaught ? 'card-caught' : ''}}">
       <view class="cc-top">
         <view class="cc-title-wrap">
-          <view class="cc-icon">{{item.catIcon}}</view>
+          <view class="cc-icon">
+            <image wx:if="{{item.iconImg}}" class="cc-icon-img" src="{{item.iconImg}}" mode="aspectFit" lazy-load="true"></image>
+            <text wx:else>{{item.catIcon}}</text>
+          </view>
           <view>
             <view class="cc-name">{{item.nameZh}}</view>
             <view class="cc-en">{{item.nameEn}}</view>
@@ -224,128 +227,6 @@
     <!-- 分页加载更多 -->
     <view wx:if="{{hasMore}}" class="load-more-wrap">
       <button class="load-more-btn" bindtap="onLoadMore">加载更多物种（还有 {{remainingCount}} 种）</button>
-    </view>
-  </view>
-
-  <!-- ==================== 模块二：九宫格果王与花田模拟器 ==================== -->
-  <view wx:if="{{activeTab === 'simulator'}}">
-    <view class="card">
-      <view class="sim-title">🌱 果王（Dreamcrown）前置自检与农田计算</view>
-      <view class="sim-desc">许多新手摆对阵型却种不出果王，是因为尚未解锁耕种技能 Lv.6。</view>
-
-      <view class="toggle-row">
-        <view class="toggle-chip {{lucaLv2 ? 'toggle-emerald' : ''}}" bindtap="toggleLucaLv2">
-          {{lucaLv2 ? '☑' : '☐'}} 露卡树 ≥ Lv.2 (已开启耕种)
-        </view>
-        <view class="toggle-chip {{farmingLv6 ? 'toggle-amber' : ''}}" bindtap="toggleFarmingLv6">
-          {{farmingLv6 ? '☑' : '☐'}} 耕种技能 ≥ Lv.6 (果王变异资格)
-        </view>
-      </view>
-
-      <view wx:if="{{!farmingLv6}}" class="warn-banner">
-        ⚠️ 防踩坑提醒：未达到耕种技能 Lv.6 前，即便凑齐「饱满株 + 奇异株」并施高级肥也无法触发果王变异！请先用 Lv.2 堆肥箱种普通作物升级技能。
-      </view>
-
-      <view class="plot-calc-box">
-        <view class="section-row">
-          <text class="label-bold">露卡树 Lv.{{lucaSliderLv}}</text>
-          <text class="plot-badge">农田上限 {{farmPlotsLimit}} 格 (v1.0 上限90)</text>
-        </view>
-        <slider min="2" max="35" value="{{lucaSliderLv}}" activeColor="#059669" backgroundColor="#e2e8f0" block-size="20" bindchanging="onLucaSliderChange" bindchange="onLucaSliderChange" />
-      </view>
-    </view>
-
-    <!-- 作物选择与一键模板 -->
-    <view class="card">
-      <view class="filter-label">1. 点击切换培育目标作物（已收录全部 17 种农作物）</view>
-      <picker mode="selector" range="{{cropOptions}}" range-key="label" value="{{selectedCropIndex}}" bindchange="onCropChange">
-        <view class="picker-box">
-          <text>{{cropOptions[selectedCropIndex].label}}</text>
-          <text class="picker-arrow">切换 ▼</text>
-        </view>
-      </picker>
-      <view class="crop-meta-bar">
-        <text>获取途径：{{cropOptions[selectedCropIndex].unlock}}</text>
-        <text>图鉴分：残次5 / 普通10 / 饱满·奇异15 / 果王30</text>
-      </view>
-
-      <view class="filter-label">2. 一键套用标准培育阵型</view>
-      <view class="preset-grid">
-        <view class="preset-card" data-preset="stage1_plump" bindtap="onLoadPreset">
-          <view class="preset-name">① 刷饱满株 (2×3)</view>
-          <view class="preset-sub">6株同种 + 施高品质肥</view>
-        </view>
-        <view class="preset-card" data-preset="stage2_strange" bindtap="onLoadPreset">
-          <view class="preset-name">② 刷奇异株 (2×3)</view>
-          <view class="preset-sub">3株目标 + 3株异种相邻</view>
-        </view>
-        <view class="preset-card preset-gold" data-preset="stage3_2x2" bindtap="onLoadPreset">
-          <view class="preset-name">③ 省地果王阵 (2×2)</view>
-          <view class="preset-sub">1饱满+1奇异+2普通苗</view>
-        </view>
-        <view class="preset-card preset-green" data-preset="stage3_3x3" bindtap="onLoadPreset">
-          <view class="preset-name">④ 九宫格果王包边阵</view>
-          <view class="preset-sub">中心双母株+外圈普通苗</view>
-        </view>
-        <view class="preset-card preset-pink preset-full" data-preset="flower_dye" bindtap="onLoadPreset">
-          <view class="preset-name">🌸 染发花卉棋盘留空防退化阵 (3×3)</view>
-          <view class="preset-sub">同种花留空繁殖新色 · 留母本防过度采摘退回原色</view>
-        </view>
-      </view>
-
-      <view class="filter-label">3. 选择画笔自由点选下方九宫格</view>
-      <view class="brush-grid">
-        <view wx:for="{{brushes}}" wx:key="key" class="brush-item {{activeBrush === item.key ? 'brush-on' : ''}}" data-brush="{{item.key}}" bindtap="onSelectBrush">
-          {{item.icon}} {{item.label}}
-        </view>
-      </view>
-    </view>
-
-    <!-- 九宫格交互实验田 -->
-    <view class="card">
-      <view class="section-row">
-        <text class="label-bold">第 {{simDay}} 天 · 累计果王：{{crownHarvested}} 颗</text>
-        <text class="link-btn" bindtap="onClearGrid">清空实验田</text>
-      </view>
-
-      <view class="soil-grid">
-        <view wx:for="{{gridCellsView}}" wx:key="idx" class="soil-cell {{item.cellCls}}" data-idx="{{item.idx}}" bindtap="onTapCell">
-          <text wx:if="{{item.showProBadge}}" class="pro-tag">Pro肥</text>
-          <text class="cell-icon">{{item.icon}}</text>
-          <text class="cell-title">{{item.title}}</text>
-          <text class="cell-sub">{{item.sub}}</text>
-        </view>
-      </view>
-
-      <!-- 实时阵型诊断提示 -->
-      <view class="diag-box {{diagnostic.toneCls}}">
-        <view class="diag-title">{{diagnostic.title}}</view>
-        <view class="diag-desc">{{diagnostic.desc}}</view>
-      </view>
-
-      <view class="sim-btn-row">
-        <button class="btn-main btn-indigo" bindtap="onSimulateDawn">🌅 模拟次日 06:00 结算</button>
-        <button class="btn-main btn-emerald" bindtap="onSmartReplant">🔄 留母株·仅重播普通苗</button>
-      </view>
-
-      <!-- 染发花卉精算器 -->
-      <view class="dye-box">
-        <view class="section-row">
-          <text class="dye-title">🎨 染发花卉消耗精算 (单色每次需 30 朵)</text>
-          <view class="toggle-chip {{friendWater ? 'toggle-pink' : ''}}" bindtap="toggleFriendWater">
-            {{friendWater ? '☑' : '☐'}} 好友协力浇水
-          </view>
-        </view>
-        <view class="dye-ctrl-row">
-          <text>计划染发次数：</text>
-          <view class="stepper">
-            <view class="step-btn" data-delta="-1" bindtap="onStepDye">-</view>
-            <text class="step-num">{{dyeStylesCount}}</text>
-            <view class="step-btn" data-delta="1" bindtap="onStepDye">+</view>
-          </view>
-          <text class="dye-res">需 {{dyeTotalFlowers}} 朵 · 至少留 {{dyeMotherPlants}} 株母花不摘</text>
-        </view>
-      </view>
     </view>
   </view>
 

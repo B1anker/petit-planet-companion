@@ -2,6 +2,23 @@
   "pages": [
     "pages/index/index"
   ],
+  "subpackages": [
+    {
+      "root": "subpackages/simulator",
+      "name": "simulator",
+      "pages": [
+        "pages/index/index"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": [
+        "simulator"
+      ]
+    }
+  },
   "window": {
     "navigationBarTitleText": "种星生态钟 · 果王笔记",
     "navigationBarBackgroundColor": "#EEF2FF",
