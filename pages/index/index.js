@@ -201,30 +201,29 @@ Page({
       const seasonMatch = filterSeason === 'all' || seasons.indexOf('all') !== -1 || seasons.indexOf(filterSeason) !== -1;
       if (active && seasonMatch) activeNowCount++;
 
+      if (!seasonMatch) return;
+      const planets = c.planets || ['all'];
+      if (filterPlanet === 'hexia' && planets.indexOf('all') === -1 && planets.indexOf('hexia') === -1) return;
+      if (filterPlanet === 'taffeh' && planets.indexOf('all') === -1 && planets.indexOf('taffeh') === -1) return;
+      if (filterPlanet === 'hexia_only' && planets.indexOf('hexia') === -1) return;
+      if (filterPlanet === 'taffeh_only' && planets.indexOf('taffeh') === -1) return;
+      if (filterPlanet === 'snowfall' && planets.indexOf('snowfall') === -1) return;
+      if (filterWeather === 'snow' && c.weather !== 'snow') return;
+      if (filterWeather === 'rain' && c.weather !== 'rain') return;
+      if (filterWeather === 'clear' && c.weather !== 'all') return;
+      if (filterCat !== 'all' && c.category !== filterCat) return;
+      if (filterHabitat !== 'all' && c.habitat !== filterHabitat) return;
+      if (activeOnly && !active) return;
+
+      const remHours = getHoursUntilEnd(effHour, c.startHour, c.endHour);
+      if (leavingSoonOnly && (remHours === null || remHours > 2)) return;
+      if (uncaughtOnly && isCaught) return;
+
       if (q) {
         const hay = (c.nameZh + ' ' + c.nameEn + ' ' + (c.typeZh || '') + ' ' + c.habitat + ' ' + (c.customTip || '')).toLowerCase();
         if (hay.indexOf(q) === -1) return;
-      } else {
-        if (!seasonMatch) return;
-        const planets = c.planets || ['all'];
-        if (filterPlanet === 'hexia' && planets.indexOf('all') === -1 && planets.indexOf('hexia') === -1) return;
-        if (filterPlanet === 'taffeh' && planets.indexOf('all') === -1 && planets.indexOf('taffeh') === -1) return;
-        if (filterPlanet === 'hexia_only' && planets.indexOf('hexia') === -1) return;
-        if (filterPlanet === 'taffeh_only' && planets.indexOf('taffeh') === -1) return;
-        if (filterPlanet === 'snowfall' && planets.indexOf('snowfall') === -1) return;
-        if (filterWeather === 'snow' && c.weather !== 'snow') return;
-        if (filterWeather === 'rain' && c.weather !== 'rain') return;
-        if (filterWeather === 'clear' && c.weather !== 'all') return;
-        if (filterCat !== 'all' && c.category !== filterCat) return;
-        if (filterHabitat !== 'all' && c.habitat !== filterHabitat) return;
-        if (activeOnly && !active) return;
-
-        const remHours = getHoursUntilEnd(effHour, c.startHour, c.endHour);
-        if (leavingSoonOnly && (remHours === null || remHours > 2)) return;
-        if (uncaughtOnly && isCaught) return;
       }
 
-      const remHours = getHoursUntilEnd(effHour, c.startHour, c.endHour);
       matched.push({ raw: c, isCaught, active, remHours });
     });
 
