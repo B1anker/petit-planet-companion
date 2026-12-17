@@ -21,8 +21,8 @@ function getHoursUntilEnd(hour, startHour, endHour) {
 }
 
 function formatHourSpan(startHour, endHour, timeSlot) {
-  if (timeSlot === 'day' || (startHour === 6 && endHour === 18)) return '白昼 06:00-18:00';
-  if (timeSlot === 'night' || (startHour === 18 && endHour === 6)) return '夜间 18:00-06:00';
+  if (timeSlot === 'day' || (startHour === 6 && endHour === 18)) return '白天 06:00-18:00';
+  if (timeSlot === 'night' || (startHour === 18 && endHour === 6)) return '夜晚 18:00-06:00';
   if (startHour === 0 && endHour === 24) return '全天 00:00-24:00';
   const s = (startHour < 10 ? '0' : '') + startHour + ':00';
   const e = (endHour < 10 ? '0' : '') + endHour + ':00';
@@ -30,15 +30,15 @@ function formatHourSpan(startHour, endHour, timeSlot) {
 }
 
 function formatSeasonsLabel(seasons) {
-  if (!seasons || seasons.length === 0 || seasons.indexOf('all') !== -1) return '全季节';
-  const map = { winter: '冬', spring: '春', summer: '夏', autumn: '秋' };
+  if (!seasons || seasons.length === 0 || seasons.indexOf('all') !== -1) return '全年';
+  const map = { winter: '冬季', spring: '春季', summer: '夏季', autumn: '秋季' };
   const parts = seasons.map((s) => map[s] || s);
-  return parts.length === 1 ? (parts[0] + '季限定') : (parts.join('·') + '季');
+  return parts.join('、');
 }
 
 function formatPlanetTag(planets) {
   if (!planets || planets.length === 0 || planets.indexOf('all') !== -1) {
-    return { label: '🌍 通用星球', cls: 'tag-planet-all' };
+    return { label: '🌍 全地区', cls: 'tag-planet-all' };
   }
   if (planets.indexOf('hexia') !== -1) {
     return { label: '🌿 禾夏专属', cls: 'tag-planet-hexia' };
@@ -49,7 +49,7 @@ function formatPlanetTag(planets) {
   if (planets.indexOf('snowfall') !== -1) {
     return { label: '❄️ 沐雪星域', cls: 'tag-planet-snow' };
   }
-  return { label: '🌍 通用星球', cls: 'tag-planet-all' };
+  return { label: '🌍 全地区', cls: 'tag-planet-all' };
 }
 
 function buildHabitatOptions(filterCat) {
@@ -177,15 +177,20 @@ Page({
       sea: { icon: '🦀', label: '赶海' }
     };
     const weatherMap = {
-      all: '全天气',
-      snow: '❄️ 仅降雪',
+      all: '任意天气',
+      snow: '❄️ 雪天',
       clear: '☀️ 晴朗',
-      rain: '🌧️ 仅降雨'
+      rain: '🌧️ 雨天'
     };
     const tierClsMap = {
       Common: 'tier-common',
       Rare: 'tier-rare',
       Stellar: 'tier-stellar'
+    };
+    const tierLabelMap = {
+      Common: '普通',
+      Rare: '稀有',
+      Stellar: '星耀'
     };
 
     let caughtCount = 0;
@@ -281,9 +286,10 @@ Page({
         planetLabel: planetInfo.label,
         planetCls: planetInfo.cls,
         tierCls: tierClsMap[c.tier] || 'tier-common',
-        weatherLabel: weatherMap[c.weather] || '全天气',
+        tierLabel: tierLabelMap[c.tier] || c.tier,
+        weatherLabel: weatherMap[c.weather] || '任意天气',
         seasonLabel: formatSeasonsLabel(c.seasons),
-        priceText: hasPrice ? ('💰 最高 ' + c.price + ' 金币') : '💰 售价待实测',
+        priceText: hasPrice ? ('💰 最高 ' + c.price + ' 碎钱') : '💰 售价待实测',
         sizeText: c.size ? ('📏 ' + c.size + ' cm') : '',
         tip: buildCreatureTip(c),
         verifyText: hasPrice ? '✓ v1.0 实测图鉴数据' : 'v1.0 实测图鉴 · 售价待补全',
@@ -316,13 +322,13 @@ Page({
       spring: '🌸 春季',
       summer: '☀️ 夏季',
       autumn: '🍁 秋季',
-      all: '🗓️ 全季节'
+      all: '🗓️ 全年'
     };
     const weatherNames = {
-      all: '🌤️ 全天气',
+      all: '🌤️ 任意天气',
       clear: '☀️ 晴朗',
-      snow: '❄️ 仅降雪',
-      rain: '🌧️ 仅降雨'
+      snow: '❄️ 雪天',
+      rain: '🌧️ 雨天'
     };
     const tags = [];
     if (filterHabitat && filterHabitat !== 'all') {
@@ -342,13 +348,13 @@ Page({
       },
       {
         key: 'season',
-        text: seasonNames[filterSeason] || '全季节',
+        text: seasonNames[filterSeason] || '全年',
         active: filterSeason !== 'winter',
         removable: false
       },
       {
         key: 'weather',
-        text: weatherNames[filterWeather] || '全天气',
+        text: weatherNames[filterWeather] || '任意天气',
         active: filterWeather !== 'all',
         removable: false
       }
@@ -526,7 +532,7 @@ Page({
 
   copyFeedbackTemplate(e) {
     const name = e.currentTarget.dataset.name || '';
-    const tpl = '【图鉴时段实测反馈】物种：' + name + ' | 实测出没时段：__点至__点 | 天气：__ | 售价：__金币';
+    const tpl = '【图鉴时段实测反馈】物种：' + name + ' | 实测出没时段：__点至__点 | 天气：__ | 售价：__碎钱';
     wx.setClipboardData({
       data: tpl,
       success() {
@@ -541,13 +547,13 @@ Page({
     const activeItems = this.data.filteredCreatures.length > 0
       ? this.data.filteredCreatures.slice(0, 5).map((c) => ({
           ...c,
-          posterPrice: c.price !== null && c.price !== undefined ? (c.price + '币') : '待实测'
+          posterPrice: c.price !== null && c.price !== undefined ? (c.price + ' 碎钱') : '待实测'
         }))
       : DEFAULT_CREATURES.filter((c) => isHourActive(effHour, c.startHour, c.endHour)).slice(0, 5).map((c) => ({
           ...c,
           catLabel: c.category === 'fish' ? '钓鱼' : (c.category === 'bug' ? '捕虫' : '赶海'),
           hourSpanText: formatHourSpan(c.startHour, c.endHour, c.timeSlot),
-          posterPrice: c.price !== null && c.price !== undefined ? (c.price + '币') : '待实测'
+          posterPrice: c.price !== null && c.price !== undefined ? (c.price + ' 碎钱') : '待实测'
         }));
     this.setData({
       showPosterModal: true,
