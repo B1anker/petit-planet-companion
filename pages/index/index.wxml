@@ -41,9 +41,9 @@
   <!-- ==================== 实时生态钟 ==================== -->
   <view>
     <view class="card filter-card">
-      <!-- 搜索框（输入关键词自动全局检索全部 317 种图鉴） -->
+      <!-- 搜索框（在当前筛选结果内按关键词检索 317 种图鉴） -->
       <view class="search-wrap search-wrap-compact">
-        <input class="search-input" type="text" value="{{searchQuery}}" placeholder="全局搜索全部 317 种鱼虫海产（不受时段筛选限制）..." bindinput="onSearchInput" />
+        <input class="search-input" type="text" value="{{searchQuery}}" placeholder="搜索名称/类型/栖息地（遵守当前筛选条件）..." bindinput="onSearchInput" />
         <view wx:if="{{searchQuery}}" class="search-clear" bindtap="onClearSearch">✕</view>
       </view>
 
@@ -151,7 +151,7 @@
     </view>
 
     <view class="list-header">
-      <text class="list-count">{{searchQuery ? ('全局搜索找到 ' + filteredTotalCount + ' 种生物') : ('共筛选出 ' + filteredTotalCount + ' 种生物')}}</text>
+      <text class="list-count">{{searchQuery ? ('搜索找到 ' + filteredTotalCount + ' 种生物') : ('共筛选出 ' + filteredTotalCount + ' 种生物')}}</text>
       <view class="list-actions">
         <text class="sort-btn" bindtap="onToggleSortMode">{{sortMode === 'price_desc' ? '💰 按售价↓' : '📂 按工具分组'}}</text>
         <text class="link-btn" bindtap="resetAllFilters">展开全部</text>
@@ -161,8 +161,8 @@
     <!-- 空状态 -->
     <view wx:if="{{filteredCreatures.length === 0}}" class="card empty-box">
       <view class="empty-emoji">🌌</view>
-      <view class="empty-title">当前筛选时段下暂无出没记录</view>
-      <view class="empty-desc">展开上方「高级筛选」调整时段、季节或天气，或点击右上角「展开全部」查看完整图鉴。</view>
+      <view class="empty-title">{{searchQuery ? ('没有找到「' + searchQuery + '」') : '当前筛选时段下暂无出没记录'}}</view>
+      <view class="empty-desc">{{searchQuery ? '搜索遵守当前星球、工具、季节、天气与「当前可抓」等筛选条件；请尝试清空搜索词、放宽筛选，或点击右上角「展开全部」。' : '展开上方「高级筛选」调整时段、季节或天气，或点击右上角「展开全部」查看完整图鉴。'}}</view>
     </view>
 
     <!-- 物种卡片列表 -->
