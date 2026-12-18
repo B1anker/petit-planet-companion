@@ -1,0 +1,288 @@
+<view class="container">
+  <!-- 顶部三模块切换栏 -->
+  <view class="tab-bar">
+    <view class="tab-item" bindtap="onBackToClock">
+      🎣 生态钟
+    </view>
+    <view class="tab-item tab-active-snow">
+      ❄️ 沐雪季
+    </view>
+    <view class="tab-item" bindtap="onOpenSimulator">
+      👑 果王模拟
+    </view>
+  </view>
+
+  <!-- 沐雪季冰蓝横幅总览卡片 -->
+  <view class="snow-hero">
+    <view class="snow-badge-row">
+      <text class="s-badge s-badge-ice">❄️ {{eventMeta.zoneName}}</text>
+      <text class="s-badge s-badge-time">{{countdownText}}</text>
+      <text class="s-badge s-badge-date">{{eventMeta.startDate}} ~ {{eventMeta.endDate}}</text>
+    </view>
+    <view class="snow-hero-title">{{eventMeta.title}}</view>
+    <view class="snow-hero-sub">{{eventMeta.rewardTip}}</view>
+
+    <!-- 四维进度仪表盘 -->
+    <view class="kpi-grid">
+      <view class="kpi-card" data-sec="creatures" bindtap="onSwitchSection">
+        <view class="kpi-num">{{caughtSnowfallCount}}<text class="kpi-den">/{{totalSnowfallCount}}</text></view>
+        <view class="kpi-label">限定生物</view>
+      </view>
+      <view class="kpi-card" data-sec="islets" bindtap="onSwitchSection">
+        <view class="kpi-num">{{exploredIsletsCount}}<text class="kpi-den">/{{totalIsletsCount}}</text></view>
+        <view class="kpi-label">限定星屿</view>
+      </view>
+      <view class="kpi-card" data-sec="islets" bindtap="onSwitchSection">
+        <view class="kpi-num">{{driftingStars}}<text class="kpi-den">/{{totalStarsCount}}</text></view>
+        <view class="kpi-label">漂流星</view>
+      </view>
+      <view class="kpi-card" data-sec="neighbors" bindtap="onSwitchSection">
+        <view class="kpi-num">{{invitedNeighborsCount}}<text class="kpi-den">/{{totalNeighborsCount}}</text></view>
+        <view class="kpi-label">友邻入住</view>
+      </view>
+    </view>
+
+    <!-- 快捷操作栏：每日星锚 + 速报复制 + 转发 -->
+    <view class="hero-actions">
+      <view class="anchor-chip {{anchorBoughtToday ? 'anchor-done' : ''}}" bindtap="onToggleAnchorToday">
+        {{anchorBoughtToday ? '☑ 今日已囤 3 星锚' : '☐ 今日囤满 3 星锚'}}
+      </view>
+      <view class="hero-btn-group">
+        <button class="btn-mini btn-ice" bindtap="onCopySummary">复制进度</button>
+        <button class="btn-mini btn-glass" open-type="share">转发</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 折叠式启航与防踩坑贴士 -->
+  <view class="card guide-card">
+    <view class="guide-head" bindtap="toggleGuides">
+      <view class="guide-head-left">
+        <text class="guide-title">🧭 航行必看：星锚 · 12/12刷友邻 · 3星防误卖</text>
+      </view>
+      <text class="guide-toggle">{{guidesExpanded ? '收起 ▴' : '展开 ▾'}}</text>
+    </view>
+    <view wx:if="{{guidesExpanded}}" class="guide-body">
+      <view class="guide-meta">{{eventMeta.unlockTip}}</view>
+      <view wx:for="{{voyageGuides}}" wx:key="id" class="guide-item">
+        <view class="guide-item-title">{{item.icon}} {{item.title}}</view>
+        <view class="guide-item-desc">{{item.desc}}</view>
+      </view>
+      <view class="guide-note">ℹ️ {{eventMeta.permanentTip}}</view>
+    </view>
+  </view>
+
+  <!-- 专题内三级分段切换 -->
+  <view class="sub-tabs">
+    <view class="sub-tab {{activeSection === 'creatures' ? 'sub-tab-on' : ''}}" data-sec="creatures" bindtap="onSwitchSection">
+      🐟 限定生物 ({{caughtSnowfallCount}}/{{totalSnowfallCount}})
+    </view>
+    <view class="sub-tab {{activeSection === 'islets' ? 'sub-tab-on' : ''}}" data-sec="islets" bindtap="onSwitchSection">
+      🏝️ 星屿·漂流星
+    </view>
+    <view class="sub-tab {{activeSection === 'neighbors' ? 'sub-tab-on' : ''}}" data-sec="neighbors" bindtap="onSwitchSection">
+      🎁 限定友邻 (3)
+    </view>
+  </view>
+
+  <!-- ==================== 模块 1：48 种沐雪限定生物 ==================== -->
+  <view wx:if="{{activeSection === 'creatures'}}">
+    <view class="card filter-card">
+      <view class="prog-head">
+        <text class="prog-title">万象之书收集进度（与生态钟实时同步）</text>
+        <text class="prog-pct">{{caughtPct}}%</text>
+      </view>
+      <view class="prog-track">
+        <view class="prog-fill" style="width: {{caughtPct}}%;"></view>
+      </view>
+
+      <view class="search-wrap">
+        <input class="search-input" type="text" value="{{searchQuery}}" placeholder="搜索沐雪生物名 / 英文 / 栖息地..." bindinput="onSearchInput" />
+        <view wx:if="{{searchQuery}}" class="search-clear" bindtap="onClearSearch">✕</view>
+      </view>
+
+      <!-- 工具大类筛选 -->
+      <view class="pill-row">
+        <view class="pill {{filterCat === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectCat">全部 ({{catCounts.all}})</view>
+        <view class="pill {{filterCat === 'fish' ? 'pill-on' : ''}}" data-val="fish" bindtap="onSelectCat">🎣 钓鱼 ({{catCounts.fish}})</view>
+        <view class="pill {{filterCat === 'sea' ? 'pill-on' : ''}}" data-val="sea" bindtap="onSelectCat">🦀 赶海 ({{catCounts.sea}})</view>
+        <view class="pill {{filterCat === 'bug' ? 'pill-on' : ''}}" data-val="bug" bindtap="onSelectCat">🦋 捕虫 ({{catCounts.bug}})</view>
+      </view>
+
+      <!-- 品质与状态筛选 -->
+      <view class="pill-row">
+        <view class="pill pill-sm {{filterTier === 'all' ? 'pill-on' : ''}}" data-val="all" bindtap="onSelectTier">全品质</view>
+        <view class="pill pill-sm {{filterTier === 'Stellar' ? 'pill-on-gold' : ''}}" data-val="Stellar" bindtap="onSelectTier">⭐ 星耀</view>
+        <view class="pill pill-sm {{filterTier === 'Rare' ? 'pill-on' : ''}}" data-val="Rare" bindtap="onSelectTier">稀有</view>
+        <view class="pill pill-sm {{filterTier === 'Common' ? 'pill-on' : ''}}" data-val="Common" bindtap="onSelectTier">普通</view>
+        <view class="pill pill-sm {{uncaughtOnly ? 'pill-on-green' : ''}}" bindtap="onToggleUncaughtOnly">
+          {{uncaughtOnly ? '☑ 仅未点亮' : '☐ 仅未点亮'}}
+        </view>
+      </view>
+
+      <view class="list-meta-row">
+        <text class="meta-tip">全部 48 种均为全天全天气出没，当前显示 {{filteredCreatures.length}} 种</text>
+        <text class="sort-link" bindtap="onToggleSortMode">{{sortMode === 'price_desc' ? '💰 按售价↓' : '📂 按工具分组'}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{filteredCreatures.length === 0}}" class="card empty-card">
+      <view class="empty-emoji">❄️</view>
+      <view class="empty-title">{{uncaughtOnly ? '当前筛选下的沐雪生物已全部点亮！' : '没有匹配的沐雪生物'}}</view>
+    </view>
+
+    <view wx:for="{{filteredCreatures}}" wx:key="id" class="card creature-card {{item.isCaught ? 'card-caught' : ''}}">
+      <view class="cc-top">
+        <view class="cc-left">
+          <view class="cc-icon">
+            <image class="cc-icon-img" src="{{item.iconImg}}" mode="aspectFit" lazy-load="true"></image>
+          </view>
+          <view>
+            <view class="cc-name">{{item.nameZh}}</view>
+            <view class="cc-en">{{item.nameEn}}</view>
+          </view>
+        </view>
+        <view class="catch-btn {{item.isCaught ? 'catch-btn-on' : ''}}" data-id="{{item.id}}" bindtap="onToggleCaught">
+          {{item.isCaught ? '✓ 已点亮' : '+ 打卡'}}
+        </view>
+      </view>
+
+      <view class="tag-row">
+        <text class="mini-tag tag-cat">{{item.catLabel}}</text>
+        <text class="mini-tag {{item.tierCls}}">{{item.tierLabel}}</text>
+        <text class="mini-tag tag-hab">📍 {{item.habitat}}</text>
+        <text class="mini-tag tag-price">{{item.priceText}}</text>
+        <text wx:if="{{item.sizeText}}" class="mini-tag tag-size">{{item.sizeText}}</text>
+      </view>
+
+      <view wx:if="{{item.keep3StarHint}}" class="star-warn">
+        🏛️ 星耀高价值物种：抓到 3 星 / 焕彩建议先留 1 只在背包或鱼缸，避免万象馆无法替换。
+      </view>
+      <view class="cc-tip">💡 {{item.tip}}</view>
+    </view>
+  </view>
+
+  <!-- ==================== 模块 2：12 座限定星屿 & 14 颗漂流星 ==================== -->
+  <view wx:if="{{activeSection === 'islets'}}">
+    <!-- 14 颗旅行漂流星独立计数器 -->
+    <view class="card star-card">
+      <view class="star-top">
+        <view>
+          <view class="star-title">✨ 旅行漂流星收集进度</view>
+          <view class="star-sub">前 8 屿各藏 1 颗（共 8 颗），后 4 屿共藏剩余 6 颗</view>
+        </view>
+        <view class="stepper">
+          <view class="step-btn" data-delta="-1" bindtap="onStepStars">-</view>
+          <text class="step-num">{{driftingStars}} / {{totalStarsCount}}</text>
+          <view class="step-btn" data-delta="1" bindtap="onStepStars">+</view>
+        </view>
+      </view>
+      <view class="prog-track prog-track-amber">
+        <view class="prog-fill prog-fill-amber" style="width: {{starsPct}}%;"></view>
+      </view>
+      <view class="star-tip">💡 多藏在转角、岛屿边缘、温泉馆锚点拐角或解谜终点；靠近时留意地面发光与同伴语音提示。</view>
+    </view>
+
+    <!-- 初始 8 屿 -->
+    <view class="group-header">
+      <text class="group-title">❄️ 初始解锁星屿（8 座 · 每座含 1 颗漂流星）</text>
+    </view>
+    <view wx:for="{{initialIslets}}" wx:key="id" class="card islet-card {{item.done ? 'islet-done' : ''}}" data-id="{{item.id}}" bindtap="onToggleIslet">
+      <view class="islet-top">
+        <view class="islet-title-wrap">
+          <text class="islet-check">{{item.done ? '☑' : '☐'}}</text>
+          <view>
+            <view class="islet-name">{{item.nameZh}} <text class="islet-en">{{item.nameEn}}</text></view>
+          </view>
+        </view>
+        <text class="mini-tag tag-ice">{{item.starsHint}}</text>
+      </view>
+      <view class="tag-row">
+        <text wx:for="{{item.resources}}" wx:for-item="res" wx:key="*this" class="mini-tag tag-res">{{res}}</text>
+      </view>
+      <view class="islet-tip">{{item.tip}}</view>
+    </view>
+
+    <!-- 追加 4 屿 -->
+    <view class="group-header">
+      <text class="group-title">🏔️ 探索满 8 座后追加（4 座 · 共含剩余 6 颗）</text>
+      <text class="unlock-pill {{bonusUnlocked ? 'unlock-on' : ''}}">{{bonusUnlocked ? '✓ 已达成解锁条件' : '需先探完前 8 座'}}</text>
+    </view>
+    <view wx:for="{{bonusIslets}}" wx:key="id" class="card islet-card {{item.done ? 'islet-done' : ''}} {{item.id === 'snowy_boardwalk' ? 'islet-puzzle' : ''}}" data-id="{{item.id}}" bindtap="onToggleIslet">
+      <view class="islet-top">
+        <view class="islet-title-wrap">
+          <text class="islet-check">{{item.done ? '☑' : '☐'}}</text>
+          <view>
+            <view class="islet-name">{{item.nameZh}} <text class="islet-en">{{item.nameEn}}</text></view>
+          </view>
+        </view>
+        <text class="mini-tag {{item.id === 'snowy_boardwalk' ? 'tag-puzzle' : 'tag-ice'}}">{{item.starsHint}}</text>
+      </view>
+      <view class="tag-row">
+        <text wx:for="{{item.resources}}" wx:for-item="res" wx:key="*this" class="mini-tag tag-res">{{res}}</text>
+      </view>
+      <view class="islet-tip">{{item.tip}}</view>
+    </view>
+  </view>
+
+  <!-- ==================== 模块 3：3 位限定友邻攻略 ==================== -->
+  <view wx:if="{{activeSection === 'neighbors'}}">
+    <view class="card nb-banner">
+      <view class="nb-banner-title">💌 限定友邻邀请条件：偶遇 2 次 + 亲密度 ≥ Lv.2</view>
+      <view class="nb-banner-desc">即使 H84 星屿图已显示 12/12，继续用星锚重登任意岛屿仍可触发 3 位友邻偶遇岛。点击下方状态徽章可循环记录进度。</view>
+    </view>
+
+    <view wx:for="{{neighborCards}}" wx:key="id" class="card nb-card">
+      <view class="nb-top">
+        <view class="nb-identity">
+          <view class="nb-avatar">
+            <image wx:if="{{item.avatar}}" class="nb-avatar-img" src="{{item.avatar}}" mode="aspectFill"></image>
+            <text wx:else>{{item.emoji}}</text>
+          </view>
+          <view>
+            <view class="nb-name">{{item.nameZh}} <text class="nb-en">{{item.nameEn}}</text></view>
+            <view class="nb-sub">{{item.role}} · 生日 {{item.birthday}}</view>
+          </view>
+        </view>
+        <view class="nb-stage-btn {{item.stageCls}}" data-id="{{item.id}}" bindtap="onCycleNeighborStage">
+          <text>{{item.stageLabel}}</text>
+          <text class="nb-stage-sub">{{item.stageHint}}</text>
+        </view>
+      </view>
+
+      <view class="nb-row">
+        <text class="nb-label">🏝️ 专属偶遇：</text>
+        <text class="nb-val">{{item.encounterIslet}}</text>
+      </view>
+
+      <view class="nb-block">
+        <view class="nb-block-title">💖 最爱物品（优先送）</view>
+        <view class="tag-row">
+          <text wx:for="{{item.loved}}" wx:for-item="g" wx:key="*this" class="mini-tag tag-love">{{g}}</text>
+        </view>
+      </view>
+
+      <view class="nb-recipe">🍳 料理提示：{{item.recipe}}</view>
+
+      <view class="nb-block">
+        <view class="nb-block-title">👍 偏好标签</view>
+        <view class="tag-row">
+          <text wx:for="{{item.likedTags}}" wx:for-item="t" wx:key="*this" class="mini-tag tag-like">{{t}}</text>
+        </view>
+      </view>
+
+      <view class="nb-block">
+        <view class="nb-block-title">🚫 反感避雷（切勿误送）</view>
+        <view class="tag-row">
+          <text wx:for="{{item.dislikedTags}}" wx:for-item="d" wx:key="*this" class="mini-tag tag-dislike">{{d}}</text>
+        </view>
+      </view>
+
+      <view class="nb-perk">✨ 实用技巧：{{item.perk}}</view>
+    </view>
+  </view>
+
+  <view class="footer-note">
+    沐雪季数据均保存在手机本地缓存，生物点亮状态与主页面实时生态钟双向同步。
+  </view>
+</view>
