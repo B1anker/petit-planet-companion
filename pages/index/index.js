@@ -276,7 +276,7 @@ Page({
         ...c,
         isCaught,
         catIcon: c.icon || catInfo.icon,
-        iconImg: '/assets/icons/' + c.id + '.webp',
+        iconImg: '/assets/icons/' + c.id + '.png',
         catLabel: c.typeZh ? (catInfo.label + '·' + c.typeZh) : catInfo.label,
         planetLabel: planetInfo.label,
         planetCls: planetInfo.cls,
