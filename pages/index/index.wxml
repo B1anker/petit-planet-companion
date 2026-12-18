@@ -8,7 +8,7 @@
         <text class="badge badge-amber">每日 06:00 刷新</text>
         <text class="badge badge-emerald">已点亮 {{caughtCount}} / {{totalCount}}</text>
       </view>
-      <view class="hero-title">种星生态钟 · 果王杂交笔记</view>
+      <view class="hero-title">种星手帐 · 生态钟与果王笔记</view>
       <view class="hero-sub">当前时段活跃物种：{{activeNowCount}} 种可捕捞</view>
     </view>
   </view>
@@ -28,13 +28,16 @@
     <view class="clock-countdown">{{resetCountdownText}}</view>
   </view>
 
-  <!-- 顶部双主导航切换（果王模拟已拆至独立分包） -->
+  <!-- 顶部三主导航切换（沐雪季与果王模拟均已拆至独立分包） -->
   <view class="tab-bar">
     <view class="tab-item tab-active">
-      🎣 实时生态钟 ({{totalCount}})
+      🎣 生态钟 ({{totalCount}})
+    </view>
+    <view class="tab-item" bindtap="onOpenSnowfall">
+      ❄️ 沐雪季
     </view>
     <view class="tab-item" bindtap="onOpenSimulator">
-      👑 九宫格果王模拟
+      👑 果王模拟
     </view>
   </view>
 
@@ -235,24 +238,41 @@
     本工具为个人慢生活种田与采集时间记录小助手，所有数据仅保存在手机本地缓存，与任何游戏官方无隶属关系。
   </view>
 
-  <!-- 速报分享弹窗 -->
+  <!-- 离屏 Canvas 2D 用于生成速报分享海报图 -->
+  <canvas type="2d" id="posterCanvas" class="poster-canvas-offscreen"></canvas>
+
+  <!-- 速报图片分享弹窗 -->
   <view wx:if="{{showPosterModal}}" class="modal-mask" bindtap="closePosterModal">
-    <view class="modal-body" catchtap="noop">
+    <view class="modal-body modal-poster" catchtap="noop">
       <view class="section-row">
-        <text class="sim-title">📋 今日采集与果王速报卡</text>
+        <text class="sim-title">🖼️ 种星手帐 · 采集速报图</text>
         <text class="close-x" bindtap="closePosterModal">✕</text>
       </view>
-      <view class="poster-box">
-        <view class="poster-sub">S1 沐雪季 · {{effectiveHourLabel}} 活跃清单</view>
+
+      <!-- 生成的真实海报图预览 -->
+      <view wx:if="{{posterImagePath}}" class="poster-img-wrap">
+        <image class="poster-preview-img" src="{{posterImagePath}}" mode="widthFix" show-menu-by-longpress="true"></image>
+        <view class="poster-img-hint">💡 长按图片可直接转发/收藏，或点击下方按钮发图与保存</view>
+      </view>
+
+      <!-- 生成中或回退卡片视图 -->
+      <view wx:else class="poster-box">
+        <view class="poster-brand">✨ 微信小程序 · 种星手帐</view>
+        <view class="poster-sub">{{posterGenerating ? '正在绘制带图标的高清速报图...' : ('S1 沐雪季 · ' + effectiveHourLabel + ' 活跃清单')}}</view>
         <view wx:for="{{posterList}}" wx:key="id" class="poster-row">
           <text>{{item.nameZh}} ({{item.catLabel}})</text>
           <text class="poster-gold">{{item.hourSpanText}} · {{item.posterPrice}}</text>
         </view>
         <view class="poster-tip">
-          👑 果王口诀：先升耕种 Lv.6！2×3 纯种刷饱满株 + 混种刷奇异株 → 移栽相邻（切勿采摘！）+ 补 2 颗普通苗施 Pro 肥循环刷！
+          👑 果王口诀：先升耕种 Lv.6！丰硕 + 奇异母株用铲子移栽进 2×2 四格（勿摘）+ 2 株幼苗施精品提质肥（禁用速生肥）；星耀 3 星先留背包再捐万象馆！
         </view>
       </view>
-      <button class="btn-main btn-indigo full-width" bindtap="copyViralText">一键复制小红书 / 微信群速报文案</button>
+
+      <view class="poster-action-row">
+        <button class="btn-main btn-emerald" bindtap="sharePosterImage">📤 发图给好友</button>
+        <button class="btn-main btn-indigo" bindtap="savePosterToAlbum">💾 保存到相册</button>
+      </view>
+      <button class="btn-outline-copy" bindtap="copyViralText">📋 仅复制速报文案（带「种星手帐」署名）</button>
     </view>
   </view>
 </view>
