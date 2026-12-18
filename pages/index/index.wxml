@@ -264,7 +264,7 @@
           <text class="poster-gold">{{item.hourSpanText}} · {{item.posterPrice}}</text>
         </view>
         <view class="poster-tip">
-          👑 果王口诀：先升耕种 Lv.6！丰硕 + 奇异母株用铲子移栽进 2×2 四格（勿摘）+ 2 株幼苗施精品提质肥（禁用速生肥）；星耀 3 星先留背包再捐万象馆！
+          👑 果王摆法示例 · 耕种 Lv.6，丰硕和奇异母株各 1 株，搭配 2 株普通苗排成 2×2。星耀 3 星先留背包再捐万象馆！
         </view>
       </view>
 

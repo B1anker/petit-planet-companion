@@ -1902,6 +1902,7 @@
 /* 九宫格头行与自由编辑按钮 */
 .grid-status-text {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8rpx;
   min-width: 0;
@@ -1921,6 +1922,73 @@
   align-items: center;
   gap: 14rpx;
   flex-shrink: 0;
+}
+
+.cell-coord {
+  position: absolute;
+  right: 10rpx;
+  bottom: 6rpx;
+  font-size: 17rpx;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.grid-tools {
+  display: flex;
+  align-items: center;
+  margin-top: 6rpx;
+}
+
+.grid-tools .grid-action,
+.grid-head-actions .grid-undo {
+  margin: 0;
+  padding: 0 12rpx;
+  width: auto;
+  background: transparent;
+  color: #4f46e5;
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 64rpx;
+}
+
+.grid-tools .grid-action {
+  flex: 1;
+  color: #475569;
+}
+
+.grid-tools .reset-round {
+  color: #9f3d17;
+}
+
+.grid-action::after,
+.grid-undo::after {
+  border: none;
+}
+
+.grid-head-actions .grid-undo[disabled] {
+  color: #94a3b8;
+  background: transparent;
+}
+
+.sim-btn-row .btn-main[disabled] {
+  background: #e2e8f0;
+  color: #64748b;
+}
+
+.sim-note {
+  color: #64748b;
+  font-size: 20rpx;
+  line-height: 1.5;
+  margin-top: 14rpx;
+  text-align: center;
+}
+
+.studio-card .diag-box {
+  margin-top: 8rpx;
+}
+
+.studio-card .brush-drawer + .diag-box {
+  margin-top: 20rpx;
 }
 
 .edit-toggle-btn {
