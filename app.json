@@ -9,18 +9,26 @@
       "pages": [
         "pages/index/index"
       ]
+    },
+    {
+      "root": "subpackages/snowfall",
+      "name": "snowfall",
+      "pages": [
+        "pages/index/index"
+      ]
     }
   ],
   "preloadRule": {
     "pages/index/index": {
       "network": "all",
       "packages": [
-        "simulator"
+        "simulator",
+        "snowfall"
       ]
     }
   },
   "window": {
-    "navigationBarTitleText": "种星生态钟 · 果王笔记",
+    "navigationBarTitleText": "种星手帐",
     "navigationBarBackgroundColor": "#EEF2FF",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F5F7FF"

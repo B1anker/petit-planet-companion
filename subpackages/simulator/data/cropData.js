@@ -1,4 +1,7 @@
-// 果王模拟器专属作物字典与露卡树农田容量阶梯表（分包数据）
+// 果王模拟器与收益精算专属作物字典 + 露卡树农田容量阶梯表（分包数据）
+// 售价与收获轮次三方核对源：NiaMeowDB / PetitPlanetDex / PetitCatalog
+// 单茬作物(5种): 1天熟/1轮，普通12 / 饱满奇异25 / 果王150 / 花卉染色果王270
+// 多茬作物(12种): 2天首熟/3轮(全周期约4天)，普通24 / 饱满奇异50 / 果王300 / 花卉染色果王540
 const CROP_OPTIONS = [
   {
     "key": "strawberry",
@@ -9,7 +12,19 @@ const CROP_OPTIONS = [
     "cropType": "水果",
     "unlock": "耕种 Lv.6 格伦商店",
     "otherName": "辣椒",
-    "otherIcon": "🌶️"
+    "otherIcon": "🌶️",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "果酱/高阶料理 · 多茬高稳产"
   },
   {
     "key": "cucumber",
@@ -20,7 +35,19 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.6 格伦商店",
     "otherName": "草莓",
-    "otherIcon": "🍓"
+    "otherIcon": "🍓",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "多茬3轮 · 刷300币果王"
   },
   {
     "key": "tomato",
@@ -31,7 +58,19 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.2 格伦商店",
     "otherName": "小麦",
-    "otherIcon": "🌾"
+    "otherIcon": "🌾",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "早期性价比王 · 2星料理/绵朵莉喜好"
   },
   {
     "key": "wheat",
@@ -42,7 +81,19 @@ const CROP_OPTIONS = [
     "cropType": "谷物",
     "unlock": "耕种 Lv.2 格伦商店",
     "otherName": "玉米",
-    "otherIcon": "🌽"
+    "otherIcon": "🌽",
+    "harvestMode": "single",
+    "growthDays": 1,
+    "harvestRounds": 1,
+    "cycleDays": 1,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 6,
+    "sellNormal": 12,
+    "sellMutant": 25,
+    "sellDreamcrown": 150,
+    "sellTintedCrown": 270,
+    "bestUse": "1天速熟 · 前期冲农学经验最快"
   },
   {
     "key": "potato",
@@ -53,7 +104,19 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.3 格伦商店",
     "otherName": "胡萝卜",
-    "otherIcon": "🥕"
+    "otherIcon": "🥕",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "开荒回本主力 · 格连高价收购热门"
   },
   {
     "key": "carrot",
@@ -64,7 +127,19 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.3 格伦商店",
     "otherName": "土豆",
-    "otherIcon": "🥔"
+    "otherIcon": "🥔",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "开荒多茬过渡 · 与土豆混种刷奇异"
   },
   {
     "key": "pineapple",
@@ -75,7 +150,19 @@ const CROP_OPTIONS = [
     "cropType": "水果",
     "unlock": "耕种 Lv.3 格伦商店",
     "otherName": "甜瓜",
-    "otherIcon": "🍈"
+    "otherIcon": "🍈",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "多茬3轮 · 冲300/540币果王"
   },
   {
     "key": "melon",
@@ -86,7 +173,19 @@ const CROP_OPTIONS = [
     "cropType": "水果",
     "unlock": "耕种 Lv.4 格伦商店",
     "otherName": "玉米",
-    "otherIcon": "🌽"
+    "otherIcon": "🌽",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "多茬水果 · 适合花卉染色果王"
   },
   {
     "key": "corn",
@@ -97,7 +196,19 @@ const CROP_OPTIONS = [
     "cropType": "谷物",
     "unlock": "耕种 Lv.4 格伦商店",
     "otherName": "小麦",
-    "otherIcon": "🌾"
+    "otherIcon": "🌾",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "中后期稳产多茬谷物"
   },
   {
     "key": "cabbage",
@@ -108,7 +219,19 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.5 格伦商店",
     "otherName": "茄子",
-    "otherIcon": "🍆"
+    "otherIcon": "🍆",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "多茬蔬菜 · 料理/菜市轮作"
   },
   {
     "key": "eggplant",
@@ -119,130 +242,188 @@ const CROP_OPTIONS = [
     "cropType": "蔬菜",
     "unlock": "耕种 Lv.5 格伦商店",
     "otherName": "卷心菜",
-    "otherIcon": "🥬"
+    "otherIcon": "🥬",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": 2,
+    "seedSourceTag": "商店直购",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "多茬蔬菜 · 鹤玉地三鲜原料"
   },
   {
     "key": "pepper",
-    "label": "🌶️ 辣椒 · 蔬菜 (星屿/商店)",
+    "label": "🌶️ 辣椒 · 蔬菜 (商店/星屿)",
     "name": "辣椒",
     "nameEn": "Pepper",
     "icon": "🌶️",
     "cropType": "蔬菜",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "格伦商店 / 星屿探索",
     "otherName": "番茄",
-    "otherIcon": "🍅"
+    "otherIcon": "🍅",
+    "harvestMode": "single",
+    "growthDays": 1,
+    "harvestRounds": 1,
+    "cycleDays": 1,
+    "seedPrice": 2,
+    "seedSourceTag": "商店/星屿",
+    "sellStunted": 6,
+    "sellNormal": 12,
+    "sellMutant": 25,
+    "sellDreamcrown": 150,
+    "sellTintedCrown": 270,
+    "bestUse": "1天单茬 · 菜市6~24币波动套利"
   },
   {
     "key": "garlic",
-    "label": "🧄 大蒜 · 蔬菜 (星屿/商店)",
+    "label": "🧄 大蒜 · 蔬菜 (星屿探索)",
     "name": "大蒜",
     "nameEn": "Garlic",
     "icon": "🧄",
     "cropType": "蔬菜",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "星屿探索获取",
     "otherName": "土豆",
-    "otherIcon": "🥔"
+    "otherIcon": "🥔",
+    "harvestMode": "single",
+    "growthDays": 1,
+    "harvestRounds": 1,
+    "cycleDays": 1,
+    "seedPrice": null,
+    "seedSourceTag": "星屿采集",
+    "sellStunted": 6,
+    "sellNormal": 12,
+    "sellMutant": 25,
+    "sellDreamcrown": 150,
+    "sellTintedCrown": 270,
+    "bestUse": "1天单茬 · 料理调味与图鉴收集"
   },
   {
     "key": "rice",
-    "label": "🌾 水稻 · 谷物 (星屿/商店)",
+    "label": "🌾 水稻 · 谷物 (商店/星屿)",
     "name": "水稻",
     "nameEn": "Rice",
     "icon": "🌾",
     "cropType": "谷物",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "格伦商店 / 星屿探索",
     "otherName": "小麦",
-    "otherIcon": "🌾"
+    "otherIcon": "🌾",
+    "harvestMode": "single",
+    "growthDays": 1,
+    "harvestRounds": 1,
+    "cycleDays": 1,
+    "seedPrice": 2,
+    "seedSourceTag": "商店/星屿",
+    "sellStunted": 6,
+    "sellNormal": 12,
+    "sellMutant": 25,
+    "sellDreamcrown": 150,
+    "sellTintedCrown": 270,
+    "bestUse": "1天速熟 · 米饭类料理基础原料"
   },
   {
     "key": "blueberry",
-    "label": "🫐 蓝莓 · 水果 (星屿/商店)",
+    "label": "🫐 蓝莓 · 水果 (星屿探索)",
     "name": "蓝莓",
     "nameEn": "Blueberry",
     "icon": "🫐",
     "cropType": "水果",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "星屿探索（含沐雪雪莓屿）",
     "otherName": "草莓",
-    "otherIcon": "🍓"
+    "otherIcon": "🍓",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": null,
+    "seedSourceTag": "星屿采集",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "沐雪雪莓屿可采 · 多茬高价果王"
   },
   {
     "key": "dragon_fruit",
-    "label": "🐉 火龙果 · 水果 (星屿/商店)",
+    "label": "🐉 火龙果 · 水果 (星屿探索)",
     "name": "火龙果",
     "nameEn": "Dragon Fruit",
     "icon": "🐉",
     "cropType": "水果",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "星屿探索获取",
     "otherName": "百香果",
-    "otherIcon": "🟣"
+    "otherIcon": "🟣",
+    "harvestMode": "single",
+    "growthDays": 1,
+    "harvestRounds": 1,
+    "cycleDays": 1,
+    "seedPrice": null,
+    "seedSourceTag": "星屿采集",
+    "sellStunted": 6,
+    "sellNormal": 12,
+    "sellMutant": 25,
+    "sellDreamcrown": 150,
+    "sellTintedCrown": 270,
+    "bestUse": "1天速熟水果 · 稀缺星屿图鉴"
   },
   {
     "key": "passion_fruit",
-    "label": "🟣 百香果 · 水果 (星屿/商店)",
+    "label": "🟣 百香果 · 水果 (友邻事件)",
     "name": "百香果",
     "nameEn": "Passion Fruit",
     "icon": "🟣",
     "cropType": "水果",
-    "unlock": "星屿探索 / 商店刷新",
+    "unlock": "特定友邻事件奖励",
     "otherName": "火龙果",
-    "otherIcon": "🐉"
+    "otherIcon": "🐉",
+    "harvestMode": "multi",
+    "growthDays": 2,
+    "harvestRounds": 3,
+    "cycleDays": 4,
+    "seedPrice": null,
+    "seedSourceTag": "友邻奖励",
+    "sellStunted": 12,
+    "sellNormal": 24,
+    "sellMutant": 50,
+    "sellDreamcrown": 300,
+    "sellTintedCrown": 540,
+    "bestUse": "友邻稀缺种 · 多茬300/540果王"
   }
 ];
 
 const LUCA_PLOT_STEPS = [
-  {
-    "lv": 31,
-    "plots": 90
-  },
-  {
-    "lv": 29,
-    "plots": 85
-  },
-  {
-    "lv": 27,
-    "plots": 80
-  },
-  {
-    "lv": 26,
-    "plots": 75
-  },
-  {
-    "lv": 22,
-    "plots": 70
-  },
-  {
-    "lv": 21,
-    "plots": 65
-  },
-  {
-    "lv": 18,
-    "plots": 60
-  },
-  {
-    "lv": 16,
-    "plots": 55
-  },
-  {
-    "lv": 11,
-    "plots": 50
-  },
-  {
-    "lv": 8,
-    "plots": 45
-  },
-  {
-    "lv": 6,
-    "plots": 40
-  },
-  {
-    "lv": 3,
-    "plots": 35
-  },
-  {
-    "lv": 2,
-    "plots": 30
-  }
+  { "lv": 31, "plots": 90 },
+  { "lv": 29, "plots": 85 },
+  { "lv": 27, "plots": 80 },
+  { "lv": 26, "plots": 75 },
+  { "lv": 22, "plots": 70 },
+  { "lv": 21, "plots": 65 },
+  { "lv": 18, "plots": 60 },
+  { "lv": 16, "plots": 55 },
+  { "lv": 11, "plots": 50 },
+  { "lv": 8, "plots": 45 },
+  { "lv": 6, "plots": 40 },
+  { "lv": 3, "plots": 35 },
+  { "lv": 2, "plots": 30 }
 ];
+
+// 自动注入 17 种作物及其饱满/奇异/果王/推荐混种异种的真实游戏 WebP 图标路径
+const CROP_ICON_BY_NAME = {};
+CROP_OPTIONS.forEach((c) => {
+  c.iconImg = '/subpackages/simulator/assets/crops/' + c.key + '.png';
+  c.plumpIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_plump.png';
+  c.strangeIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_strange.png';
+  c.dreamcrownIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_dreamcrown.png';
+  CROP_ICON_BY_NAME[c.name] = c.iconImg;
+});
+CROP_OPTIONS.forEach((c) => {
+  c.otherIconImg = CROP_ICON_BY_NAME[c.otherName] || '';
+});
 
 module.exports = {
   CROP_OPTIONS,
