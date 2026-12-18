@@ -179,10 +179,9 @@ Page({
   // ==================== 每日 06:00 星锚打卡 ====================
   onToggleAnchorToday() {
     const todayKey = getGameDayKey(new Date());
-    const next = {
-      ...this.data.progressState,
+    const next = Object.assign({}, this.data.progressState, {
       anchorBoughtDayKey: this.data.progressState.anchorBoughtDayKey === todayKey ? '' : todayKey
-    };
+    });
     this.setData({ todayDayKey: todayKey });
     this.saveProgress(next);
     wx.showToast({
@@ -307,7 +306,7 @@ Page({
   onToggleCaught(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
-    const nextMap = { ...this.data.caughtMap };
+    const nextMap = Object.assign({}, this.data.caughtMap);
     if (nextMap[id]) delete nextMap[id];
     else nextMap[id] = true;
     try {
@@ -332,7 +331,7 @@ Page({
         exploredCount++;
         if (item.phase === 'initial') initialDoneCount++;
       }
-      const viewItem = { ...item, done };
+      const viewItem = Object.assign({}, item, { done });
       if (item.phase === 'initial') initialIslets.push(viewItem);
       else bonusIslets.push(viewItem);
     });
@@ -350,10 +349,10 @@ Page({
   onToggleIslet(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
-    const nextExplored = { ...this.data.progressState.exploredIslets };
+    const nextExplored = Object.assign({}, this.data.progressState.exploredIslets);
     if (nextExplored[id]) delete nextExplored[id];
     else nextExplored[id] = true;
-    const next = { ...this.data.progressState, exploredIslets: nextExplored };
+    const next = Object.assign({}, this.data.progressState, { exploredIslets: nextExplored });
     this.saveProgress(next);
     this.refreshIsletView();
   },
@@ -362,7 +361,7 @@ Page({
     const delta = Number(e.currentTarget.dataset.delta) || 0;
     const cur = this.data.progressState.driftingStars || 0;
     const nextVal = Math.max(0, Math.min(EVENT_META.totalStars, cur + delta));
-    const next = { ...this.data.progressState, driftingStars: nextVal };
+    const next = Object.assign({}, this.data.progressState, { driftingStars: nextVal });
     this.saveProgress(next);
     this.refreshIsletView();
   },
@@ -377,13 +376,12 @@ Page({
       const stage = Math.max(0, Math.min(3, rawStage));
       if (stage === 3) invitedCount++;
       const stageMeta = NEIGHBOR_STAGE_LIST[stage] || NEIGHBOR_STAGE_LIST[0];
-      return {
-        ...n,
+      return Object.assign({}, n, {
         stage,
         stageLabel: stageMeta.label,
         stageCls: stageMeta.cls,
         stageHint: stageMeta.nextHint
-      };
+      });
     });
 
     this.setData({
@@ -397,8 +395,9 @@ Page({
     if (!id) return;
     const cur = Number(this.data.progressState.neighborStates[id]) || 0;
     const nextStage = (cur + 1) % 4;
-    const nextStates = { ...this.data.progressState.neighborStates, [id]: nextStage };
-    const next = { ...this.data.progressState, neighborStates: nextStates };
+    const nextStates = Object.assign({}, this.data.progressState.neighborStates);
+    nextStates[id] = nextStage;
+    const next = Object.assign({}, this.data.progressState, { neighborStates: nextStates });
     this.saveProgress(next);
     this.refreshNeighborView();
     const meta = NEIGHBOR_STAGE_LIST[nextStage];
