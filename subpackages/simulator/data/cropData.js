@@ -415,10 +415,10 @@ const LUCA_PLOT_STEPS = [
 // 自动注入 17 种作物及其饱满/奇异/果王/推荐混种异种的真实游戏 WebP 图标路径
 const CROP_ICON_BY_NAME = {};
 CROP_OPTIONS.forEach((c) => {
-  c.iconImg = '/subpackages/simulator/assets/crops/' + c.key + '.webp';
-  c.plumpIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_plump.webp';
-  c.strangeIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_strange.webp';
-  c.dreamcrownIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_dreamcrown.webp';
+  c.iconImg = '/subpackages/simulator/assets/crops/' + c.key + '.png';
+  c.plumpIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_plump.png';
+  c.strangeIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_strange.png';
+  c.dreamcrownIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_dreamcrown.png';
   CROP_ICON_BY_NAME[c.name] = c.iconImg;
 });
 CROP_OPTIONS.forEach((c) => {

@@ -294,7 +294,7 @@ Page({
         ...c,
         isCaught,
         catIcon: c.icon || catInfo.icon,
-        iconImg: '/assets/icons/' + c.id + '.webp',
+        iconImg: '/assets/icons/' + c.id + '.png',
         catLabel: c.typeZh ? (catInfo.label + '·' + c.typeZh) : catInfo.label,
         planetLabel: planetInfo.label,
         planetCls: planetInfo.cls,
@@ -573,7 +573,7 @@ Page({
     };
     const buildPosterItem = (c) => ({
       ...c,
-      iconImg: c.iconImg || ('/assets/icons/' + c.id + '.webp'),
+      iconImg: c.iconImg || ('/assets/icons/' + c.id + '.png'),
       catShort: catShortMap[c.category] || '采集',
       catLabel: c.catLabel || catShortMap[c.category] || '采集',
       tierLabel: c.tierLabel || tierLabelMap[c.tier] || '普通',

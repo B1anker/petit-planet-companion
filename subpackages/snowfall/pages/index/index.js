@@ -252,7 +252,7 @@ Page({
         nameZh: c.nameZh,
         nameEn: c.nameEn,
         isCaught,
-        iconImg: '/assets/icons/' + c.id + '.webp',
+        iconImg: '/assets/icons/' + c.id + '.png',
         catIcon: c.icon || ci.icon,
         catLabel: c.typeZh ? (ci.label + '·' + c.typeZh) : ci.label,
         tier: c.tier,

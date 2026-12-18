@@ -167,7 +167,7 @@ const FLOWER_SPECIES = [
 FLOWER_SPECIES.forEach((sp) => {
   let repColor = sp.colors[sp.colors.length - 1];
   sp.colors.forEach((c) => {
-    c.iconImg = '/subpackages/simulator/assets/flowers/' + sp.key + '_' + c.id + '.webp';
+    c.iconImg = '/subpackages/simulator/assets/flowers/' + sp.key + '_' + c.id + '.png';
     if ((c.sell || 0) >= (repColor.sell || 0)) repColor = c;
   });
   sp.iconImg = repColor ? repColor.iconImg : '';
