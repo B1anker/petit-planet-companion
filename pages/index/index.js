@@ -290,8 +290,7 @@ Page({
       const catInfo = catMap[c.category] || catMap.fish;
       const planetInfo = formatPlanetTag(c.planets);
       const hasPrice = c.price !== null && c.price !== undefined;
-      return {
-        ...c,
+      return Object.assign({}, c, {
         isCaught,
         catIcon: c.icon || catInfo.icon,
         iconImg: '/assets/icons/' + c.id + '.png',
@@ -311,7 +310,7 @@ Page({
         statusText,
         statusCls,
         ticks
-      };
+      });
     });
 
     this.setData({
@@ -537,7 +536,7 @@ Page({
 
   onToggleCaught(e) {
     const id = e.currentTarget.dataset.id;
-    const nextMap = { ...this.data.caughtMap };
+    const nextMap = Object.assign({}, this.data.caughtMap);
     if (nextMap[id]) delete nextMap[id];
     else nextMap[id] = true;
     try {
@@ -571,8 +570,7 @@ Page({
       const pe = (e < 10 ? '0' : '') + e;
       return ps + ':00-' + pe + ':00';
     };
-    const buildPosterItem = (c) => ({
-      ...c,
+    const buildPosterItem = (c) => Object.assign({}, c, {
       iconImg: c.iconImg || ('/assets/icons/' + c.id + '.png'),
       catShort: catShortMap[c.category] || '采集',
       catLabel: c.catLabel || catShortMap[c.category] || '采集',

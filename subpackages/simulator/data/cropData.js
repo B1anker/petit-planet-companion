@@ -412,13 +412,218 @@ const LUCA_PLOT_STEPS = [
   { "lv": 2, "plots": 30 }
 ];
 
-// 自动注入 17 种作物及其饱满/奇异/果王/推荐混种异种的真实游戏 WebP 图标路径
+// 焕彩果王 5 大助长花色系元数据（对接花卉配种真实图标与一键跳转目标）
+const RADIANT_COLOR_META = {
+  red: {
+    key: 'red',
+    label: '红/粉系花',
+    shortLabel: '红系花',
+    mutationLabel: '变异红',
+    hex: '#f43f5e',
+    bgHex: '#fff1f2',
+    borderHex: '#fda4af',
+    textHex: '#9f1239',
+    iconImg: '/subpackages/simulator/assets/flowers/sunflower_red.png',
+    easyFlowers: '商店红向日葵/粉月季，或杂交「玫粉风铃草」',
+    hybridLabel: '玫粉风铃草',
+    jumpSpecies: 'bellflower',
+    jumpColorId: 'rose_pink'
+  },
+  yellow: {
+    key: 'yellow',
+    label: '黄系花',
+    shortLabel: '黄系花',
+    mutationLabel: '变异黄',
+    hex: '#eab308',
+    bgHex: '#fefce8',
+    borderHex: '#fde047',
+    textHex: '#854d0e',
+    iconImg: '/subpackages/simulator/assets/flowers/lily_yellow.png',
+    easyFlowers: '商店黄百合/黄雏菊，或杂交「灿黄百合」',
+    hybridLabel: '灿黄百合',
+    jumpSpecies: 'lily',
+    jumpColorId: 'golden'
+  },
+  blue: {
+    key: 'blue',
+    label: '蓝系花',
+    shortLabel: '蓝系花',
+    mutationLabel: '变异蓝',
+    hex: '#3b82f6',
+    bgHex: '#eff6ff',
+    borderHex: '#93c5fd',
+    textHex: '#1e40af',
+    iconImg: '/subpackages/simulator/assets/flowers/rose_blue.png',
+    easyFlowers: '商店蓝月季，或杂交「天蓝风铃草」',
+    hybridLabel: '天蓝风铃草',
+    jumpSpecies: 'bellflower',
+    jumpColorId: 'sky_blue'
+  },
+  purple: {
+    key: 'purple',
+    label: '紫系花',
+    shortLabel: '紫系花',
+    mutationLabel: '变异紫',
+    hex: '#9333ea',
+    bgHex: '#faf5ff',
+    borderHex: '#d8b4fe',
+    textHex: '#6b21a8',
+    iconImg: '/subpackages/simulator/assets/flowers/rose_mauve.png',
+    easyFlowers: '商店紫帝王花，或杂交「紫霞月季」',
+    hybridLabel: '紫霞月季',
+    jumpSpecies: 'rose',
+    jumpColorId: 'mauve'
+  },
+  green_teal: {
+    key: 'green_teal',
+    label: '青/绿系花',
+    shortLabel: '青绿花',
+    mutationLabel: '变异绿/青',
+    hex: '#14b8a6',
+    bgHex: '#f0fdfa',
+    borderHex: '#5eead4',
+    textHex: '#115e59',
+    iconImg: '/subpackages/simulator/assets/flowers/bellflower_teal.png',
+    easyFlowers: '星屿青风铃草，或杂交「青柠朱顶红」',
+    hybridLabel: '青柠朱顶红',
+    jumpSpecies: 'amaryllis',
+    jumpColorId: 'lime'
+  }
+};
+
+// 17 种作物 × 4 款焕彩果王（共 68 款，名称、变异色系与官方图标来自正式版提取数据）
+const RADIANT_VARIANTS_BY_CROP = {
+  strawberry: [
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王草莓', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王草莓', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王草莓', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'lanshuang', shortName: '蓝霜', name: '蓝霜果王草莓', colorKey: 'blue', mutationRaw: '变异蓝' }
+  ],
+  cucumber: [
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王黄瓜', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王黄瓜', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王黄瓜', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'chiyang', shortName: '炽阳', name: '炽阳果王黄瓜', colorKey: 'red', mutationRaw: '变异红' }
+  ],
+  tomato: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王番茄', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王番茄', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王番茄', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'zini', shortName: '紫霓', name: '紫霓果王番茄', colorKey: 'purple', mutationRaw: '变异紫' }
+  ],
+  wheat: [
+    { id: 'huqing', shortName: '湖青', name: '湖青果王小麦', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王小麦', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王小麦', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'qingyun', shortName: '青云', name: '青云果王小麦', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ],
+  potato: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王土豆', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王土豆', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王土豆', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'zini', shortName: '紫霓', name: '紫霓果王土豆', colorKey: 'purple', mutationRaw: '变异紫' }
+  ],
+  carrot: [
+    { id: 'huqing', shortName: '湖青', name: '湖青果王胡萝卜', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王胡萝卜', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王胡萝卜', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'huangwu', shortName: '黄雾', name: '黄雾果王胡萝卜', colorKey: 'yellow', mutationRaw: '变异黄' }
+  ],
+  pineapple: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王菠萝', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王菠萝', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王菠萝', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'cuiyu', shortName: '翠雨', name: '翠雨果王菠萝', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ],
+  melon: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王甜瓜', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'huqing', shortName: '湖青', name: '湖青果王甜瓜', colorKey: 'green_teal', mutationRaw: '变异青' },
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王甜瓜', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'lanshuang', shortName: '蓝霜', name: '蓝霜果王甜瓜', colorKey: 'blue', mutationRaw: '变异蓝' }
+  ],
+  corn: [
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王玉米', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王玉米', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王玉米', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'qingyun', shortName: '青云', name: '青云果王玉米', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ],
+  cabbage: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王卷心菜', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王卷心菜', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王卷心菜', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'huangwu', shortName: '黄雾', name: '黄雾果王卷心菜', colorKey: 'yellow', mutationRaw: '变异黄' }
+  ],
+  eggplant: [
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王茄子', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'huqing', shortName: '湖青', name: '湖青果王茄子', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王茄子', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'chiyang', shortName: '炽阳', name: '炽阳果王茄子', colorKey: 'red', mutationRaw: '变异红' }
+  ],
+  pepper: [
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王辣椒', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王辣椒', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王辣椒', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'lanshuang', shortName: '蓝霜', name: '蓝霜果王辣椒', colorKey: 'blue', mutationRaw: '变异蓝' }
+  ],
+  garlic: [
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王大蒜', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'huqing', shortName: '湖青', name: '湖青果王大蒜', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王大蒜', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'huangwu', shortName: '黄雾', name: '黄雾果王大蒜', colorKey: 'yellow', mutationRaw: '变异黄' }
+  ],
+  rice: [
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王水稻', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王水稻', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王水稻', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'qingyun', shortName: '青云', name: '青云果王水稻', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ],
+  blueberry: [
+    { id: 'huqing', shortName: '湖青', name: '湖青果王蓝莓', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'guihuang', shortName: '瑰黄', name: '瑰黄果王蓝莓', colorKey: 'yellow', mutationRaw: '变异黄' },
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王蓝莓', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'cuiyu', shortName: '翠雨', name: '翠雨果王蓝莓', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ],
+  dragon_fruit: [
+    { id: 'lianzi', shortName: '莲紫', name: '莲紫果王火龙果', colorKey: 'purple', mutationRaw: '变异紫' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王火龙果', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王火龙果', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'zini', shortName: '紫霓', name: '紫霓果王火龙果', colorKey: 'purple', mutationRaw: '变异紫' }
+  ],
+  passion_fruit: [
+    { id: 'zhifen', shortName: '芝粉', name: '芝粉果王百香果', colorKey: 'red', mutationRaw: '变异红' },
+    { id: 'chuncui', shortName: '春翠', name: '春翠果王百香果', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' },
+    { id: 'qinglan', shortName: '晴蓝', name: '晴蓝果王百香果', colorKey: 'blue', mutationRaw: '变异蓝' },
+    { id: 'cuiyu', shortName: '翠雨', name: '翠雨果王百香果', colorKey: 'green_teal', mutationRaw: '变异绿,变异青' }
+  ]
+};
+
+// 自动注入 17 种作物及其丰硕/奇异/果王/4款焕彩果王/推荐混种异种的真实游戏图标路径
 const CROP_ICON_BY_NAME = {};
 CROP_OPTIONS.forEach((c) => {
   c.iconImg = '/subpackages/simulator/assets/crops/' + c.key + '.png';
   c.plumpIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_plump.png';
   c.strangeIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_strange.png';
   c.dreamcrownIconImg = '/subpackages/simulator/assets/crop_variants/' + c.key + '_dreamcrown.png';
+  const rawList = RADIANT_VARIANTS_BY_CROP[c.key] || [];
+  c.radiantVariants = rawList.map((rv) => {
+    const cm = RADIANT_COLOR_META[rv.colorKey] || RADIANT_COLOR_META.yellow;
+    const displayName = rv.shortName.indexOf('果王') >= 0 ? rv.shortName : (rv.shortName + '果王');
+    return Object.assign({}, rv, {
+      shortName: displayName,
+      iconImg: '/subpackages/simulator/assets/crop_radiant/' + c.key + '_' + rv.id + '.png',
+      colorLabel: cm.label,
+      colorShort: cm.shortLabel,
+      hex: cm.hex,
+      bgHex: cm.bgHex,
+      borderHex: cm.borderHex,
+      textHex: cm.textHex,
+      flowerIconImg: cm.iconImg,
+      easyFlowers: cm.easyFlowers,
+      hybridLabel: cm.hybridLabel,
+      jumpSpecies: cm.jumpSpecies,
+      jumpColorId: cm.jumpColorId
+    });
+  });
   CROP_ICON_BY_NAME[c.name] = c.iconImg;
 });
 CROP_OPTIONS.forEach((c) => {
@@ -427,5 +632,7 @@ CROP_OPTIONS.forEach((c) => {
 
 module.exports = {
   CROP_OPTIONS,
-  LUCA_PLOT_STEPS
+  LUCA_PLOT_STEPS,
+  RADIANT_COLOR_META,
+  RADIANT_VARIANTS_BY_CROP
 };
