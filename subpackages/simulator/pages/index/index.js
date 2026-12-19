@@ -14,38 +14,31 @@ const {
 
 const RADIANT_COLOR_ORDER = ['red', 'yellow', 'blue', 'purple', 'green_teal'];
 
-function createEmptyGrid() {
-  const arr = [];
-  for (let i = 0; i < 9; i++) {
-    arr.push({ type: 'empty', fert: 'none', grownNormal: false });
-  }
-  return arr;
+const {
+  cell, createEmptyGrid, presetGrid, freshLayout, coordinate, adjacentFlowers, isCrown, growthDays,
+  normalFert, uniqueCells, planGrid, settleDay
+} = require('../../utils/crownGrid');
+
+function emptyCellHint(editing, brush) {
+  if (!editing) return '需开启编辑';
+  if (brush.indexOf('fert_') === 0) return '请先种苗';
+  if (brush === 'empty') return '已是空地';
+  if (brush.indexOf('flower_') === 0) return '点击放花';
+  return '点击种植';
 }
 
-function getAdjacentBoostFlowerCounts(g, sq) {
-  const sqSet = {};
-  sq.forEach((idx) => { sqSet[idx] = true; });
-  const counts = {};
-  for (let i = 0; i < 9; i++) {
-    if (sqSet[i]) continue;
-    const cell = g[i];
-    if (!cell || cell.type !== 'boost_flower' || !cell.flowerColor) continue;
-    const r = Math.floor(i / 3);
-    const c = i % 3;
-    let touches = false;
-    for (let k = 0; k < sq.length; k++) {
-      const sr = Math.floor(sq[k] / 3);
-      const sc = sq[k] % 3;
-      if (Math.abs(r - sr) <= 1 && Math.abs(c - sc) <= 1) {
-        touches = true;
-        break;
-      }
-    }
-    if (touches) {
-      counts[cell.flowerColor] = (counts[cell.flowerColor] || 0) + 1;
-    }
+function activeExample(data) {
+  if (data.radiantMode) {
+    const target = data.currentCrop.radiantVariants.find(v => v.id === data.selectedRadiantId);
+    return target ? 'radiant_' + target.colorKey : 'stage3_2x2';
   }
-  return counts;
+  if (data.crownStage === 1) return 'stage1_plump';
+  if (data.crownStage === 2) return 'stage2_strange';
+  return data.crownSubLayout;
+}
+
+function layoutKey(data) {
+  return data.radiantMode ? 'variant_' + data.selectedRadiantId : activeExample(data);
 }
 
 function buildFlowerBrushesView() {
@@ -111,8 +104,8 @@ Page({
         en: 'QualityPro',
         cls: 'fg-quality',
         compost: '食物 / 作物素材（高星产出更多）',
-        effect: '提高高品质与丰硕 / 奇异 / 果王变异率',
-        use: '刷丰硕、刷奇异、冲梦幻/焕彩果王首选（区分丰硕和奇异靠纯种/混种布局，不靠换肥料）'
+        effect: '模拟中提高变异与融合概率',
+        use: '示例中的普通苗默认使用提质肥，可在自由编辑里切换或取消'
       },
       {
         key: 'yield',
@@ -120,8 +113,8 @@ Page({
         en: 'YieldBoost',
         cls: 'fg-yield',
         compost: '枯萎植株（20株最划算）/ 杂草 / 植物木材',
-        effect: '提高单株结多果产量，不提升变异与果王率',
-        use: '适合小麦等 1 天速熟作物冲农学等级或常规量产卖钱'
+        effect: '模拟中不增加变异与融合概率',
+        use: '用来标记增产用途，模拟器不计算多果产量'
       },
       {
         key: 'fast',
@@ -129,8 +122,8 @@ Page({
         en: 'FastGro · Lv.6解锁',
         cls: 'fg-fast',
         compost: '鱼类 / 赶海生物 / 昆虫素材',
-        effect: '缩短多日作物生长时间（对 1 天作物无效）',
-        use: '⚠️ 副作用：易变瘦小并大幅拉低变异与果王率，冲刺果王严禁使用！'
+        effect: '模拟中首熟时间缩短 1 天，最短仍为 1 天',
+        use: '仅降低施肥苗的模拟变异概率和所在判定区的模拟融合概率'
       }
     ],
     activeBrush: 'normal',
@@ -142,7 +135,11 @@ Page({
     rawGrid: createEmptyGrid(),
     gridCellsView: [],
     diagnostic: { mode: 'incomplete', toneCls: 'diag-info', title: '', desc: '', showRadiantCta: false },
-    replantBtnText: '🔄 留母株重播普通苗',
+    replantBtnText: '暂无可重播的苗',
+    canReplant: false,
+    canAdvance: false,
+    canUndo: false,
+    reuseLayout: null,
 
     // ==================== 2. 花卉配种规划器 ====================
     flowerSpeciesList: FLOWER_SPECIES.map((sp) => ({
@@ -189,6 +186,10 @@ Page({
   },
 
   onLoad() {
+    // 草稿只跟随当前页面实例，按作物分开，不写入本地存储。
+    this._rounds = {};
+    this._drafts = {};
+    this._undo = null;
     this.applyPresetGrid('stage3_2x2');
     this.refreshFlowerPlanner(true);
     this.refreshProfitView();
@@ -253,475 +254,282 @@ Page({
   },
 
   onToggleEditBrushes() {
-    const next = !this.data.editExpanded;
-    let activeBrush = this.data.activeBrush;
-    if (!this.data.radiantMode && activeBrush.indexOf('flower_') === 0) {
-      activeBrush = 'normal';
-    }
-    this.setData({ editExpanded: next, activeBrush });
+    this.setData({ editExpanded: !this.data.editExpanded });
+    this.refreshSimulatorView();
+  },
+
+  // 网格和草稿只做不可变更新，撤销只需保存上一步引用，不累计操作历史。
+  roundSnapshot() {
+    const {
+      rawGrid, activePreset, crownStage, crownSubLayout, radiantMode, selectedRadiantId,
+      simDay, crownHarvested, radiantHarvested, reuseLayout, editExpanded, activeBrush
+    } = this.data;
+    return {
+      rawGrid, activePreset, crownStage, crownSubLayout, radiantMode, selectedRadiantId,
+      simDay, crownHarvested, radiantHarvested, reuseLayout, editExpanded, activeBrush
+    };
+  },
+
+  changeGrid(patch, drafts = this._drafts) {
+    this._undo = { round: this.roundSnapshot(), drafts: this._drafts };
+    this._drafts = drafts;
+    this.setData(patch);
+    this.refreshSimulatorView();
+  },
+
+  onUndoGrid() {
+    if (!this._undo) return;
+    const { round, drafts } = this._undo;
+    this._undo = null;
+    this._drafts = drafts;
+    this.setData(round);
+    this.refreshSimulatorView();
+    this.showHint('已撤销上一步');
+  },
+
+  switchLayout(patch) {
+    const current = this.data;
+    const next = { ...current, ...patch };
+    const from = layoutKey(current);
+    const to = layoutKey(next);
+    if (from === to) return;
+    const drafts = {
+      ...this._drafts,
+      [from]: {
+        rawGrid: current.rawGrid, activePreset: current.activePreset, reuseLayout: current.reuseLayout
+      }
+    };
+    const preset = activeExample(next);
+    const layout = drafts[to] || { rawGrid: presetGrid(preset), activePreset: preset, reuseLayout: null };
+    this.changeGrid({ ...patch, ...layout }, drafts);
   },
 
   onToggleRadiantMode() {
-    const nextMode = !this.data.radiantMode;
-    const crop = CROP_OPTIONS[this.data.selectedCropIndex] || CROP_OPTIONS[0];
-    if (nextMode) {
-      const variants = crop.radiantVariants || [];
-      let targetId = this.data.selectedRadiantId;
-      const valid = variants.some((v) => v.id === targetId);
-      if (!valid && variants.length > 0) {
-        targetId = variants[0].id;
-      }
-      const target = variants.find((v) => v.id === targetId) || null;
-      this.setData({
-        radiantMode: true,
-        selectedRadiantId: target ? target.id : 'base'
-      });
-      if (target) {
-        this.applyRadiantGrid(target.colorKey);
-      } else {
-        this.applyPresetGrid('stage3_2x2');
-      }
-      this.showHint('已开启冲焕彩模式（耕种 Lv.12）');
-    } else {
-      let activeBrush = this.data.activeBrush;
-      if (activeBrush.indexOf('flower_') === 0) activeBrush = 'normal';
-      this.setData({
-        radiantMode: false,
-        activeBrush
-      });
-      const stage = this.data.crownStage;
-      const preset = stage === 1 ? 'stage1_plump' : (stage === 2 ? 'stage2_strange' : this.data.crownSubLayout);
-      this.applyPresetGrid(preset);
+    if (this.data.radiantMode) {
+      const activeBrush = this.data.activeBrush.indexOf('flower_') === 0 ? 'normal' : this.data.activeBrush;
+      this.switchLayout({ radiantMode: false, activeBrush });
+      return;
     }
+    const variants = this.data.currentCrop.radiantVariants;
+    const restoreBase = this.data.selectedRadiantId === 'base' && this._drafts.variant_base;
+    const selected = restoreBase ? null : variants.find(v => v.id === this.data.selectedRadiantId) || variants[0];
+    this.switchLayout({ radiantMode: true, selectedRadiantId: selected ? selected.id : 'base' });
   },
 
   onSelectCrownStage(e) {
-    const stage = Number(e.currentTarget.dataset.stage) || 3;
-    const preset = stage === 1 ? 'stage1_plump' : (stage === 2 ? 'stage2_strange' : this.data.crownSubLayout);
-    this.setData({ crownStage: stage });
-    this.applyPresetGrid(preset);
+    const stage = Number(e.currentTarget.dataset.stage);
+    if (![1, 2, 3].includes(stage)) return;
+    this.switchLayout({ crownStage: stage });
   },
 
   onSelectCrownSubLayout(e) {
     const layout = e.currentTarget.dataset.layout;
     if (layout !== 'stage3_2x2' && layout !== 'stage3_3x3') return;
-    this.setData({ crownStage: 3, crownSubLayout: layout });
-    this.applyPresetGrid(layout);
+    this.switchLayout({ crownStage: 3, crownSubLayout: layout });
   },
 
   onSelectRadiantVariant(e) {
     const id = e.currentTarget.dataset.id;
-    if (!id) return;
-    const crop = CROP_OPTIONS[this.data.selectedCropIndex] || CROP_OPTIONS[0];
-    this.setData({ selectedRadiantId: id });
-    if (id === 'base') {
-      this.applyPresetGrid('stage3_2x2');
-      return;
-    }
-    const target = (crop.radiantVariants || []).find((v) => v.id === id);
-    if (target) {
-      this.applyRadiantGrid(target.colorKey);
-    } else {
-      this.applyPresetGrid('stage3_2x2');
-    }
+    if (id !== 'base' && !this.data.currentCrop.radiantVariants.some(v => v.id === id)) return;
+    this.switchLayout({ selectedRadiantId: id });
   },
 
   onCropChange(e) {
-    const idx = Number(e.detail.value) || 0;
-    this.switchCrownCrop(idx);
+    this.switchCrownCrop(Number(e.detail.value));
   },
 
   switchCrownCrop(idx) {
-    const crop = CROP_OPTIONS[idx] || CROP_OPTIONS[0];
-    if (this.data.radiantMode) {
-      if (this.data.selectedRadiantId === 'base') {
-        this.setData({ selectedCropIndex: idx });
-        this.applyPresetGrid('stage3_2x2');
-      } else {
-        const first = (crop.radiantVariants && crop.radiantVariants[0]) || null;
-        this.setData({
-          selectedCropIndex: idx,
-          selectedRadiantId: first ? first.id : 'base'
-        });
-        if (first) {
-          this.applyRadiantGrid(first.colorKey);
-        } else {
-          this.applyPresetGrid('stage3_2x2');
-        }
-      }
+    const crop = CROP_OPTIONS[idx];
+    if (!crop || idx === this.data.selectedCropIndex) return;
+    const current = this.data;
+    this._rounds[current.currentCrop.key] = {
+      round: this.roundSnapshot(), drafts: this._drafts, undo: this._undo
+    };
+    const saved = this._rounds[crop.key];
+    this._drafts = saved ? saved.drafts : {};
+    this._undo = saved ? saved.undo : null;
+    if (saved) {
+      this.setData({ selectedCropIndex: idx, ...saved.round });
     } else {
-      // 切换作物时若格子上留着上一作物的焕彩果王，清掉其旧焕彩记录避免张冠李戴
-      const g = this.data.rawGrid.map((c) => {
-        if (c.type === 'dreamcrown_root' && c.radiantVariant) {
-          return Object.assign({}, c, { radiantVariant: null });
-        }
-        return Object.assign({}, c);
+      const first = crop.radiantVariants[0];
+      const selectedRadiantId = current.radiantMode && current.selectedRadiantId !== 'base' && first
+        ? first.id : 'base';
+      const preset = activeExample({ ...current, currentCrop: crop, selectedRadiantId });
+      const reuse = !current.radiantMode && !current.reuseLayout;
+      this.setData({
+        selectedCropIndex: idx, selectedRadiantId,
+        rawGrid: reuse ? freshLayout(current.rawGrid) : presetGrid(preset),
+        activePreset: reuse ? current.activePreset : preset, reuseLayout: null,
+        simDay: 1, crownHarvested: 0, radiantHarvested: 0
       });
-      this.setData({ selectedCropIndex: idx, rawGrid: g });
-      this.refreshSimulatorView();
     }
+    this.refreshSimulatorView();
   },
 
   onSelectBrush(e) {
-    this.setData({ activeBrush: e.currentTarget.dataset.brush });
-  },
-
-  applyRadiantGrid(colorKey) {
-    const g = createEmptyGrid();
-    g[0] = { type: 'plump', fert: 'none', grownNormal: false };
-    g[1] = { type: 'strange', fert: 'none', grownNormal: false };
-    g[3] = { type: 'normal', fert: 'quality', grownNormal: false };
-    g[4] = { type: 'normal', fert: 'quality', grownNormal: false };
-    // 紧贴 2×2 果王阵外侧 4 格摆放对应色系成熟助长花
-    [2, 5, 6, 7].forEach((idx) => {
-      g[idx] = { type: 'boost_flower', flowerColor: colorKey, fert: 'none', grownNormal: false };
-    });
-    this.setData({ rawGrid: g, activePreset: 'radiant_' + colorKey });
+    const activeBrush = e.currentTarget.dataset.brush;
+    if (activeBrush === this.data.activeBrush) return;
+    this.setData({ activeBrush });
     this.refreshSimulatorView();
   },
 
   applyPresetGrid(preset) {
-    const g = createEmptyGrid();
-    if (preset === 'stage1_plump') {
-      for (let i = 0; i < 6; i++) {
-        g[i] = { type: 'normal', fert: i < 4 ? 'quality' : 'none', grownNormal: false };
-      }
-    } else if (preset === 'stage2_strange') {
-      [0, 1, 2].forEach((idx) => { g[idx] = { type: 'normal', fert: 'quality', grownNormal: false }; });
-      [3, 4, 5].forEach((idx) => { g[idx] = { type: 'other_crop', fert: 'none', grownNormal: false }; });
-    } else if (preset === 'stage3_2x2') {
-      g[0] = { type: 'plump', fert: 'none', grownNormal: false };
-      g[1] = { type: 'strange', fert: 'none', grownNormal: false };
-      g[3] = { type: 'normal', fert: 'quality', grownNormal: false };
-      g[4] = { type: 'normal', fert: 'quality', grownNormal: false };
-    } else if (preset === 'stage3_3x3') {
-      for (let k = 0; k < 9; k++) g[k] = { type: 'normal', fert: 'quality', grownNormal: false };
-      g[4] = { type: 'plump', fert: 'none', grownNormal: false };
-      g[3] = { type: 'strange', fert: 'none', grownNormal: false };
-    }
-    this.setData({ rawGrid: g, activePreset: preset });
+    this.setData({ rawGrid: presetGrid(preset), activePreset: preset, reuseLayout: null });
     this.refreshSimulatorView();
+  },
+
+  onApplyExample() {
+    const preset = activeExample(this.data);
+    this.changeGrid({ rawGrid: presetGrid(preset), activePreset: preset, reuseLayout: null });
+    this.showHint('已重套示例，可撤销');
   },
 
   onTapCell(e) {
     const idx = Number(e.currentTarget.dataset.idx);
-    const g = this.data.rawGrid.map((c) => Object.assign({}, c));
-
-    // 非编辑模式下：点巨型果王可直接收获重开；点普通格子温和提示点「自由编辑」
-    if (!this.data.editExpanded) {
-      if (g[idx].type === 'dreamcrown_root' || g[idx].type === 'dreamcrown_part') {
-        this.onSmartReplant();
-        return;
-      }
-      if (g[idx].type === 'boost_flower') {
-        const cm = RADIANT_COLOR_META[g[idx].flowerColor] || RADIANT_COLOR_META.yellow;
-        this.showHint(cm.label + '助长位 · 点「自由编辑」可换花色试错');
-        return;
-      }
-      this.showHint('点右上角「✏️ 自由编辑」即可手动改格子');
+    const { rawGrid, editExpanded, activeBrush, radiantMode } = this.data;
+    const current = rawGrid[idx];
+    if (!current) return;
+    if (isCrown(current)) {
+      this.showHint('请用下方「收获果王」腾出四格');
+      return;
+    }
+    if (!editExpanded) {
+      const hint = current.type === 'boost_flower' ? RADIANT_COLOR_META[current.flowerColor].label + ' · ' : '';
+      this.showHint(hint + '点「自由编辑」后可修改格子');
       return;
     }
 
-    const b = this.data.activeBrush;
-    const isFertBrush = b === 'fert_quality' || b === 'fert_yield' || b === 'fert_fast';
-    const isFlowerBrush = b.indexOf('flower_') === 0;
-
-    // 若点击的是已融合的 2×2 巨型果王，先整体解除 4 格占用避免残留半截格子
-    if (g[idx].type === 'dreamcrown_root' || g[idx].type === 'dreamcrown_part') {
-      const rootIdx = g[idx].type === 'dreamcrown_root' ? idx : g[idx].rootIdx;
-      const span = (g[rootIdx] && g[rootIdx].span2x2) || [idx];
-      span.forEach((si) => {
-        g[si] = { type: 'empty', fert: 'none', grownNormal: false };
-      });
-      if (b === 'empty' || isFertBrush) {
-        this.setData({ rawGrid: g, activePreset: 'custom' });
-        this.refreshSimulatorView();
-        this.showHint('已收获巨型果王并腾出 2×2 空地');
+    let next;
+    if (activeBrush.indexOf('fert_') === 0) {
+      if (current.type !== 'normal' || current.grownNormal) {
+        this.showHint('只能给未成熟的普通苗施肥');
         return;
       }
-    }
-
-    if (isFertBrush) {
-      if (g[idx].type === 'empty') {
-        this.showHint('请先种下幼苗再施肥（每株限施1种）');
-        return;
-      }
-      if (g[idx].type === 'boost_flower') {
-        this.showHint('助长花卉只需每日浇水，无需施作物肥');
-        return;
-      }
-      const targetFert = b.replace('fert_', '');
-      const nextFert = g[idx].fert === targetFert ? 'none' : targetFert;
-      g[idx].fert = nextFert;
-      if (nextFert === 'fast') {
-        const crop = CROP_OPTIONS[this.data.selectedCropIndex] || CROP_OPTIONS[0];
-        if (crop.growthDays <= 1) {
-          this.showHint('⚠️ 速生肥对1天作物无效，且拉低果王/变异率！');
-        } else {
-          this.showHint('⚠️ 速生肥虽缩短熟期，但会大幅拉低变异与果王率');
-        }
-      }
-    } else if (isFlowerBrush) {
-      const colorKey = b.replace('flower_', '');
-      g[idx] = { type: 'boost_flower', flowerColor: colorKey, fert: 'none', grownNormal: false };
-    } else if (b === 'empty') {
-      g[idx] = { type: 'empty', fert: 'none', grownNormal: false };
+      const fert = activeBrush.slice(5);
+      next = { ...current, fert: current.fert === fert ? 'none' : fert };
+    } else if (activeBrush.indexOf('flower_') === 0) {
+      const flowerColor = activeBrush.slice(7);
+      if (!radiantMode || !RADIANT_COLOR_META[flowerColor]) return;
+      next = { ...cell('boost_flower'), flowerColor };
     } else {
-      g[idx] = { type: b, fert: b === 'normal' ? 'quality' : 'none', grownNormal: false };
+      if (activeBrush === current.type && !current.grownNormal) return;
+      next = cell(activeBrush);
     }
-    this.setData({ rawGrid: g, activePreset: 'custom' });
-    this.refreshSimulatorView();
+
+    const grid = rawGrid.slice();
+    grid[idx] = next;
+    const reuse = this.data.reuseLayout;
+    this.changeGrid({
+      rawGrid: grid, activePreset: 'custom',
+      reuseLayout: reuse && reuse.indices.includes(idx) ? null : reuse
+    });
   },
 
   onClearGrid() {
-    this.setData({
-      rawGrid: createEmptyGrid(),
-      simDay: 1,
-      activePreset: 'custom',
-      editExpanded: true
+    if (this.data.rawGrid.every(c => c.type === 'empty') && !this.data.reuseLayout) return;
+    this.changeGrid({
+      rawGrid: createEmptyGrid(), activePreset: 'custom', reuseLayout: null,
+      editExpanded: true, activeBrush: 'normal'
     });
-    this.refreshSimulatorView();
+    this.showHint('已清空布局，保留本轮天数和计数');
+  },
+
+  onResetRound() {
+    const preset = activeExample(this.data);
+    this.changeGrid({
+      rawGrid: presetGrid(preset), activePreset: preset, reuseLayout: null, editExpanded: false,
+      activeBrush: 'normal', simDay: 1, crownHarvested: 0, radiantHarvested: 0
+    }, {});
+    this.showHint('已重置' + this.data.currentCrop.name + '本轮模拟，可撤销');
   },
 
   analyzeGrid(g) {
-    const counts = {
-      normal: 0,
-      normalFresh: 0,
-      fertQuality: 0,
-      fertYield: 0,
-      fertFast: 0,
-      plump: 0,
-      strange: 0,
-      other_crop: 0,
-      boost_flower: 0,
-      dreamcrown: 0,
-      empty: 0
-    };
-    let giantCell = null;
-    g.forEach((c) => {
-      if (c.type === 'dreamcrown_root' || c.type === 'dreamcrown') {
-        counts.dreamcrown++;
-        if (!giantCell) giantCell = c;
-      } else if (c.type !== 'dreamcrown_part') {
-        counts[c.type] = (counts[c.type] || 0) + 1;
-      }
-      if (c.type === 'normal' && !c.grownNormal) counts.normalFresh++;
-      if (c.type === 'normal' && c.fert === 'quality') counts.fertQuality++;
-      if (c.type === 'normal' && c.fert === 'yield') counts.fertYield++;
-      if (c.type === 'normal' && c.fert === 'fast') counts.fertFast++;
-    });
-
-    const blocks2x2 = [[0, 1, 3, 4], [1, 2, 4, 5], [3, 4, 6, 7], [4, 5, 7, 8]];
-    const validSquares = [];
-    const needReplantSquares = [];
-    blocks2x2.forEach((sq) => {
-      let hasP = false;
-      let hasS = false;
-      let normCnt = 0;
-      let freshCnt = 0;
-      sq.forEach((idx) => {
-        if (g[idx].type === 'plump') hasP = true;
-        if (g[idx].type === 'strange') hasS = true;
-        if (g[idx].type === 'normal') {
-          normCnt++;
-          if (!g[idx].grownNormal) freshCnt++;
-        }
-      });
-      if (hasP && hasS && normCnt === 2) {
-        if (freshCnt >= 1) validSquares.push(sq);
-        else needReplantSquares.push(sq);
-      }
-    });
-
-    const crop = CROP_OPTIONS[this.data.selectedCropIndex] || CROP_OPTIONS[0];
-    const variants = crop.radiantVariants || [];
-    const targetRadiant = this.data.radiantMode && this.data.selectedRadiantId !== 'base'
-      ? (variants.find((v) => v.id === this.data.selectedRadiantId) || null)
-      : null;
-
-    if (counts.dreamcrown > 0) {
-      if (giantCell && giantCell.radiantVariant) {
-        const rv = giantCell.radiantVariant;
-        return {
-          mode: 'success',
-          toneCls: 'diag-radiant',
-          title: '🌈 焕彩染色成功！诞生「' + rv.name + '」',
-          desc: '由周围' + rv.colorLabel + '助长进阶！占 2×2 四格，参考售价 ' + crop.sellTintedCrown + ' 币（比基础梦幻果王多赚 ' + (crop.sellTintedCrown - crop.sellDreamcrown) + ' 币）。',
-          showRadiantCta: false
-        };
-      }
+    const plan = planGrid(g);
+    const { mode, replant } = plan;
+    const crop = CROP_OPTIONS[this.data.selectedCropIndex];
+    const base = { mode, replant, showRadiantCta: false, toneCls: 'diag-info' };
+    if (mode === 'success') {
+      const { radiantVariant, sellPrice } = plan.giant;
       return {
-        mode: 'success',
-        toneCls: 'diag-gold',
-        title: '👑 四合一融合成功！诞生「梦幻果王 · ' + crop.name + '」',
-        desc: '已占据 2×2 四格，参考售价 ' + crop.sellDreamcrown + ' 币。点右侧「收获并重开一轮」可继续刷！',
+        ...base,
+        toneCls: radiantVariant ? 'diag-radiant' : 'diag-gold',
+        title: radiantVariant ? '🌈 焕彩融合成功 · ' + radiantVariant.name : '👑 梦幻果王 · ' + crop.name,
+        desc: '参考售价 ' + sellPrice + ' 币。收获只腾出果王占用的四格，其他格子保持不变。',
         showRadiantCta: !this.data.radiantMode
       };
     }
-
-    if (validSquares.length > 0) {
-      if (counts.fertFast > 0) {
-        return {
-          mode: 'dreamcrown_ready',
-          validSquares,
-          toneCls: 'diag-warn',
-          title: '⚠️ 检测到「速生促根肥」——果王概率已大幅暴跌！',
-          desc: '速生肥容易让植株瘦小并拉低果王/变异率（且对 1 天作物无效），建议把幼苗改施「✨ 精品提质肥」。',
-          showRadiantCta: false
-        };
-      }
-
-      // 合并全部激活 2×2 判定区相邻的助长花色统计
-      const adjColors = {};
-      validSquares.forEach((sq) => {
-        const cMap = getAdjacentBoostFlowerCounts(g, sq);
-        Object.keys(cMap).forEach((ck) => {
-          adjColors[ck] = (adjColors[ck] || 0) + cMap[ck];
-        });
-      });
-      const adjColorKeys = Object.keys(adjColors);
-
-      // 冲焕彩模式或格子上放了助长花时的精细诊断
-      if (targetRadiant || adjColorKeys.length > 0) {
-        if (targetRadiant) {
-          const needKey = targetRadiant.colorKey;
-          const needCnt = adjColors[needKey] || 0;
-          if (needCnt > 0) {
-            const siblings = variants
-              .filter((v) => v.colorKey === needKey && v.id !== targetRadiant.id)
-              .map((v) => v.shortName);
-            const sibNote = siblings.length > 0 ? ('（同' + targetRadiant.colorShort + '系也有概率出「' + siblings.join('/') + '」）') : '';
-            return {
-              mode: 'dreamcrown_ready',
-              validSquares,
-              toneCls: 'diag-radiant',
-              title: '🌈 焕彩染色阵就绪：目标「' + targetRadiant.name + '」',
-              desc: '已紧邻 ' + needCnt + ' 株' + targetRadiant.colorLabel + ' + 2×2 果王阵，融合时高概率进阶焕彩（售 ' + crop.sellTintedCrown + ' 币）' + sibNote + '。需耕种 Lv.12。',
-              showRadiantCta: false
-            };
-          }
-          if (adjColorKeys.length === 0) {
-            return {
-              mode: 'dreamcrown_ready',
-              validSquares,
-              toneCls: 'diag-warn',
-              title: '🌸 尚未摆放助长花——当前只会出基础梦幻果王',
-              desc: '想出「' + targetRadiant.name + '」，需在 2×2 阵旁放「' + targetRadiant.colorLabel + '」（点上方目标卡可一键排好）。',
-              showRadiantCta: false
-            };
-          }
-          // 放了花，但花色和目标不一致
-          const firstAdjKey = adjColorKeys[0];
-          const adjMeta = RADIANT_COLOR_META[firstAdjKey];
-          const matchedOthers = variants.filter((v) => adjColors[v.colorKey] > 0);
-          if (matchedOthers.length === 0) {
-            const supportedLabels = [];
-            variants.forEach((v) => {
-              if (supportedLabels.indexOf(v.colorShort) === -1) supportedLabels.push(v.colorShort);
-            });
-            return {
-              mode: 'dreamcrown_ready',
-              validSquares,
-              toneCls: 'diag-warn',
-              title: '⚠️ ' + crop.name + '没有「' + adjMeta.shortLabel + '」对应的焕彩款！',
-              desc: crop.name + '的 4 款焕彩仅支持：' + supportedLabels.join(' / ') + '。当前放的' + adjMeta.label + '不会染色，请改放「' + targetRadiant.colorLabel + '」。',
-              showRadiantCta: false
-            };
-          }
-          return {
-            mode: 'dreamcrown_ready',
-            validSquares,
-            toneCls: 'diag-warn',
-            title: '⚠️ 旁放花色与目标「' + targetRadiant.shortName + '」不一致',
-            desc: '目标需「' + targetRadiant.colorLabel + '」，但当前旁放的是「' + adjMeta.label + '」（会染出「' + matchedOthers.map((m) => m.shortName).join('/') + '」）。点上方目标卡可一键重排。',
-            showRadiantCta: false
-          };
-        }
-
-        // 未选中特定焕彩目标（比如处于基础模式或选了「梦幻」），但手动放了助长花
-        const matchedAny = variants.filter((v) => adjColors[v.colorKey] > 0);
-        if (matchedAny.length > 0) {
-          return {
-            mode: 'dreamcrown_ready',
-            validSquares,
-            toneCls: 'diag-radiant',
-            title: '🌈 检测到周围助长花卉，有机会直出焕彩果王！',
-            desc: '当前旁花可诱发：' + matchedAny.map((m) => m.name).join(' / ') + '（售 ' + crop.sellTintedCrown + ' 币，需耕种 Lv.12）。',
-            showRadiantCta: false
-          };
-        }
-        const firstKey = adjColorKeys[0];
-        const firstMeta = RADIANT_COLOR_META[firstKey];
-        const supported = [];
-        variants.forEach((v) => {
-          if (supported.indexOf(v.colorShort) === -1) supported.push(v.colorShort);
-        });
-        return {
-          mode: 'dreamcrown_ready',
-          validSquares,
-          toneCls: 'diag-warn',
-          title: '⚠️ 当前旁放的' + firstMeta.shortLabel + '无法给' + crop.name + '染色',
-          desc: crop.name + '仅支持 ' + supported.join(' / ') + ' 助长焕彩；现在融合只会出基础梦幻果王（' + crop.sellDreamcrown + ' 币）。',
-          showRadiantCta: false
-        };
-      }
-
-      const fertNote = counts.fertYield > 0
-        ? '注意：硕果累累肥只增加多果产量、不提升果王率，冲果王建议改施「✨ 精品提质肥」。'
-        : '1丰硕 + 1奇异母株（用铲子移栽勿采摘）+ 2普通幼苗就位，幼苗成熟瞬间有概率四合一融合！（需耕种 Lv.6）';
+    if (mode === 'need_replant') {
       return {
-        mode: 'dreamcrown_ready',
-        validSquares,
-        toneCls: 'diag-ok',
-        title: '✅ 第 3 步：2×2 果王阵已就绪（激活 ' + validSquares.length + ' 个判定区）',
-        desc: fertNote,
-        showRadiantCta: false
-      };
-    }
-
-    if (needReplantSquares.length > 0) {
-      return {
-        mode: 'need_replant',
+        ...base,
         toneCls: 'diag-warn',
-        title: '🌾 普通苗已成熟未触发融合，请重播幼苗',
-        desc: '只收割成熟普通苗并重新播下幼苗（保留丰硕/奇异母株与助长花），点下方「🔄 留母株重播普通苗」再试一天！',
-        showRadiantCta: false
+        title: '本次判定已结束，请重播成熟的普通苗',
+        desc: '可重播 ' + replant.map(coordinate).join('、') + '。新苗未施肥，母株、异种和花保留。'
       };
     }
-
-    if (counts.normal >= 3 && counts.other_crop >= 3) {
+    if (mode === 'incomplete') {
+      const reuse = this.data.reuseLayout;
+      const guidance = this.data.radiantMode
+        ? '同一 2×2 内放入丰硕、奇异母株各 1 株和 2 株普通苗，再在旁边放对应花色。'
+        : '可点「重套示例」恢复当前摆法，或用「自由编辑」调整格子。';
       return {
-        mode: 'strange_ready',
-        toneCls: counts.fertFast > 0 ? 'diag-warn' : 'diag-info',
-        title: counts.fertFast > 0 ? '⚠️ 奇异混种阵勿用速生肥！' : '🔮 第 2 步：奇异株异种混栽阵就绪',
-        desc: counts.fertFast > 0
-          ? '速生促根肥会拉低奇异变异率，请改用「✨ 精品提质肥」。'
-          : '奇异靠「异种混栽」触发，搭配「✨ 精品提质肥」概率最高。出奇异株后用铲子挖起留作第 3 步母株！',
-        showRadiantCta: false
+        ...base,
+        title: reuse ? '已收获果王，原来的四格已腾空' : '还没有可判定的区域',
+        desc: reuse ? '点「沿用四格摆法」可恢复这四格的母株、幼苗和配肥，周围格子不变。'
+          : plan.separated ? '混栽需要相邻。把异种移到普通苗的上下、左右或斜角。' : guidance
       };
     }
-
-    if (counts.normal >= 6) {
+    if (mode === 'plump_ready' || mode === 'strange_ready') {
+      const fast = normalFert(g, plan.growing, 'fast');
+      const mixed = mode === 'strange_ready';
       return {
-        mode: 'plump_ready',
-        toneCls: counts.fertFast > 0 ? 'diag-warn' : 'diag-info',
-        title: counts.fertFast > 0 ? '⚠️ 丰硕纯种阵勿用速生肥！' : '🎃 第 1 步：丰硕株同种扎堆阵就绪',
-        desc: counts.fertFast > 0
-          ? '速生促根肥会拉低丰硕变异率，请改用「✨ 精品提质肥」。'
-          : '丰硕靠「同种密集扎堆」触发，搭配「✨ 精品提质肥」概率最高。出丰硕株后用铲子挖起留作第 3 步母株！',
-        showRadiantCta: false
+        ...base,
+        toneCls: fast.length ? 'diag-warn' : 'diag-info',
+        title: mixed ? '🔮 奇异混栽 · ' + plan.growing.length + ' 株普通苗与异种相邻'
+          : '🎃 丰硕培育 · ' + plan.growing.length + ' 株普通苗生长中',
+        desc: '每株仅在首次成熟时判定一次。' +
+          (fast.length ? fast.map(coordinate).join('、') + ' 的速生肥降低该株模拟变异概率。' : '')
       };
     }
 
-    return {
-      mode: 'incomplete',
-      toneCls: 'diag-info',
-      title: '💡 排布指引',
-      desc: this.data.radiantMode
-        ? '在同一 2×2 四格放入「1丰硕 + 1奇异 + 2普通幼苗（提质肥）」，并在旁边紧邻放对应色系助长花即可冲焕彩果王。'
-        : '点上方 ①②③ 可一键套用标准阵型；合 2×2 果王需：1丰硕母株 + 1奇异母株 + 2普通幼苗（施提质肥）。',
-      showRadiantCta: false
-    };
+    const { validSquares } = plan;
+    const positions = uniqueCells(validSquares);
+    const fast = normalFert(g, positions, 'fast');
+    const highYield = normalFert(g, positions, 'yield');
+    const colors = adjacentFlowers(g, positions);
+    const variants = crop.radiantVariants;
+    const target = this.data.radiantMode && variants.find(v => v.id === this.data.selectedRadiantId);
+    let title = '果王阵就绪 · ' + validSquares.length + ' 个判定区';
+    let toneCls = 'diag-ok';
+    const notes = [];
+    if (target) {
+      const count = colors[target.colorKey] || 0;
+      if (count) {
+        title = '🌈 ' + target.name + ' · ' + validSquares.length + ' 个判定区';
+        toneCls = 'diag-radiant';
+        notes.push('相邻有 ' + count + ' 株' + target.colorLabel + '，融合时按各区的花单独判定染色。');
+      } else {
+        toneCls = 'diag-warn';
+        notes.push('目标「' + target.shortName + '」缺少相邻的' + target.colorLabel + '，可换花或重套示例。');
+      }
+    } else if (Object.keys(colors).length) {
+      const matches = variants.filter(v => colors[v.colorKey]);
+      toneCls = matches.length ? 'diag-radiant' : 'diag-warn';
+      notes.push(matches.length ? '相邻花色可模拟染出' + matches.map(v => v.shortName).join('、') + '。'
+        : '旁边的花色与' + crop.name + '的焕彩款不匹配。');
+    }
+    if (fast.length) {
+      const affected = validSquares.filter(sq => fast.some(i => sq.includes(i)));
+      const zones = affected.map(sq => coordinate(sq[0]) + '–' + coordinate(sq[3]));
+      toneCls = 'diag-warn';
+      title = '速生肥影响 ' + affected.length + '/' + validSquares.length + ' 个判定区';
+      notes.push(fast.map(coordinate).join('、') + ' 的速生肥降低 ' + affected.length +
+        ' 个区域的模拟融合概率（' + zones.join('、') + '）。');
+    }
+    if (highYield.length) {
+      notes.push(highYield.map(coordinate).join('、') + ' 的硕果肥不增加模拟融合概率。');
+    }
+    if (!notes.length) notes.push('每个 2×2 区域含丰硕、奇异母株各 1 株和 2 株普通作物。有新苗成熟时判定融合。');
+    return { ...base, validSquares, title, toneCls, desc: notes.join('') };
   },
 
   refreshSimulatorView() {
@@ -729,6 +537,9 @@ Page({
     const variants = crop.radiantVariants || [];
     const g = this.data.rawGrid;
     const gridCellsView = [];
+    const diagnostic = this.analyzeGrid(g);
+    const harvest = diagnostic.mode === 'success';
+    const hasCandidates = !harvest && diagnostic.mode !== 'incomplete';
 
     // 构建 5 款果王外观卡片（1 基础梦幻 + 4 焕彩）
     const selectedId = this.data.selectedRadiantId || 'base';
@@ -770,9 +581,9 @@ Page({
       : (crop.dreamcrownIconImg || crop.iconImg || '');
 
     const fertMetaMap = {
-      quality: { badge: '提质肥', cls: 'fert-tag-quality', sub: '✨精品提质肥' },
-      yield: { badge: '硕果肥', cls: 'fert-tag-yield', sub: '🌾硕果累累肥' },
-      fast: { badge: '速生肥', cls: 'fert-tag-fast', sub: '⚡速生促根肥' }
+      quality: { badge: '提质肥', cls: 'fert-tag-quality' },
+      yield: { badge: '硕果肥', cls: 'fert-tag-yield' },
+      fast: { badge: '速生肥', cls: 'fert-tag-fast' }
     };
 
     g.forEach((cell, idx) => {
@@ -789,14 +600,19 @@ Page({
       let badgeStyle = '';
       let title = '空地';
       let titleStyle = '';
-      let sub = this.data.editExpanded ? '点击种植' : '空地';
+      let sub = emptyCellHint(this.data.editExpanded, this.data.activeBrush);
       const fMeta = fertMetaMap[cell.fert] || null;
 
       if (cell.type === 'normal') {
         icon = cell.grownNormal ? crop.icon : '🌱';
         iconImg = cell.grownNormal ? (crop.iconImg || '') : '';
         title = cell.grownNormal ? ('成熟' + crop.name) : (crop.name + '苗');
-        sub = cell.grownNormal ? (cell.fert === 'yield' ? '多果可收割' : '可收割重播') : (fMeta ? fMeta.sub : '未施肥');
+        const days = growthDays(crop, cell);
+        const progress = (cell.age || 0) >= days ? '次日成熟' : '生长 ' + (cell.age || 0) + '/' + days + ' 天';
+        sub = progress;
+        if (cell.grownNormal) {
+          sub = diagnostic.replant.includes(idx) ? '可重播' : (hasCandidates ? '阵外已熟' : '已成熟');
+        }
         cellCls = cell.grownNormal ? 'cell-grown' : 'cell-normal';
       } else if (cell.type === 'plump') {
         icon = crop.icon;
@@ -842,7 +658,7 @@ Page({
           badgeStyle = 'background: ' + rv.hex + '; color: #ffffff;';
           title = rv.name;
           titleStyle = 'color: ' + rv.textHex + ';';
-          sub = '占 4 格 · 售 ' + crop.sellTintedCrown + ' 币（' + rv.colorShort + '助长）';
+          sub = '占 4 格 · 售 ' + cell.sellPrice + ' 币（' + rv.colorShort + '助长）';
           cellCls = isGiant ? 'cell-crown cell-crown-2x2 cell-radiant-2x2' : 'cell-crown';
           gridStyle += ' background: linear-gradient(135deg, ' + rv.bgHex + ' 0%, #ffffff 55%, ' + rv.borderHex + ' 100%); border-color: ' + rv.hex + ';';
         } else {
@@ -850,7 +666,7 @@ Page({
           iconImg = crop.dreamcrownIconImg || crop.iconImg || '';
           badgeIcon = isGiant ? '👑 2×2 梦幻果王' : '果王';
           title = '梦幻果王 · ' + crop.name;
-          sub = '占 4 格 · 售 ' + crop.sellDreamcrown + ' 币';
+          sub = '占 4 格 · 售 ' + cell.sellPrice + ' 币';
           cellCls = isGiant ? 'cell-crown cell-crown-2x2' : 'cell-crown';
         }
       }
@@ -858,6 +674,8 @@ Page({
       const showFert = Boolean(fMeta) && cell.type !== 'empty' && cell.type !== 'boost_flower' && cell.type !== 'dreamcrown' && cell.type !== 'dreamcrown_root';
       gridCellsView.push({
         idx,
+        coord: coordinate(idx),
+        ariaLabel: [coordinate(idx), title, sub, showFert ? fMeta.badge : ''].join(' '),
         isGiant,
         gridStyle,
         cellCls,
@@ -883,8 +701,10 @@ Page({
       iconImg: brushImgMap[b.key] || ''
     }));
 
-    const diagnostic = this.analyzeGrid(g);
-    const replantBtnText = diagnostic.mode === 'success' ? '🎉 收获并重开一轮' : '🔄 留母株重播普通苗';
+    const count = diagnostic.replant.length;
+    let replantBtnText = hasCandidates ? '阵内暂无成熟苗' : '暂无可重播的苗';
+    if (count) replantBtnText = '重播 ' + count + ' 株成熟苗';
+    if (harvest) replantBtnText = '收获果王（四格）';
 
     this.setData({
       currentCrop: crop,
@@ -894,169 +714,78 @@ Page({
       gridCellsView,
       plantBrushesView,
       diagnostic,
-      replantBtnText
+      replantBtnText,
+      canUndo: !!this._undo,
+      canAdvance: diagnostic.mode.endsWith('_ready'),
+      canReplant: harvest || count > 0
     });
   },
 
   onSimulateDawn() {
-    const g = this.data.rawGrid.map((c) => Object.assign({}, c));
-    const diag = this.analyzeGrid(g);
-    const crop = CROP_OPTIONS[this.data.selectedCropIndex] || CROP_OPTIONS[0];
-    const variants = crop.radiantVariants || [];
-    let crownAdd = 0;
-    let radiantAdd = 0;
-    let msg = '请先摆好有效培育阵型';
-
-    if (diag.mode === 'success') {
-      this.showHint('已合出 2×2 巨型果王！点右侧按钮可收获重开一轮');
-      return;
-    }
-    if (diag.mode === 'need_replant') {
-      this.showHint('普通苗已成熟，请先点右侧「留母株重播普通苗」');
+    const { rawGrid, currentCrop, radiantMode, selectedRadiantMeta } = this.data;
+    const plan = planGrid(rawGrid);
+    if (!plan.growing) {
+      const hints = {
+        success: '请先收获果王',
+        need_replant: '本批已成熟，请先重播',
+        incomplete: '请先摆好培育区域'
+      };
+      this.showHint(hints[plan.mode]);
       return;
     }
 
-    if (diag.mode === 'dreamcrown_ready') {
-      let mergedSquare = null;
-      let hadFastPenalty = false;
-      for (let s = 0; s < diag.validSquares.length; s++) {
-        const sq = diag.validSquares[s];
-        let qualityCnt = 0;
-        let fastCnt = 0;
-        sq.forEach((idx) => {
-          if (g[idx].type === 'normal' && g[idx].fert === 'quality') qualityCnt++;
-          if (g[idx].type === 'normal' && g[idx].fert === 'fast') fastCnt++;
-        });
-        if (fastCnt > 0) hadFastPenalty = true;
-        const chance = fastCnt > 0 ? 0.06 : (qualityCnt >= 2 ? 0.56 : (qualityCnt === 1 ? 0.38 : 0.24));
-        if (Math.random() < chance) {
-          mergedSquare = sq;
-          break;
-        }
-      }
-
-      if (mergedSquare) {
-        // 判定是否因相邻助长花进阶为焕彩果王
-        let chosenRadiant = null;
-        const adjCounts = getAdjacentBoostFlowerCounts(g, mergedSquare);
-        const matchingColors = Object.keys(adjCounts).filter((ck) =>
-          variants.some((v) => v.colorKey === ck)
-        );
-        if (matchingColors.length > 0) {
-          let chosenColorKey = matchingColors[0];
-          const preferred = this.data.selectedRadiantMeta;
-          if (preferred && adjCounts[preferred.colorKey] > 0) {
-            chosenColorKey = preferred.colorKey;
-          } else {
-            matchingColors.forEach((ck) => {
-              if (adjCounts[ck] > adjCounts[chosenColorKey]) chosenColorKey = ck;
-            });
-          }
-          const flwCount = adjCounts[chosenColorKey] || 1;
-          const tintChance = flwCount >= 3 ? 0.85 : (flwCount === 2 ? 0.72 : 0.55);
-          if (Math.random() < tintChance) {
-            const pool = variants.filter((v) => v.colorKey === chosenColorKey);
-            if (pool.length === 1) {
-              chosenRadiant = pool[0];
-            } else if (pool.length > 1) {
-              const targetInPool = preferred && pool.find((v) => v.id === preferred.id);
-              if (targetInPool && Math.random() < 0.75) {
-                chosenRadiant = targetInPool;
-              } else {
-                chosenRadiant = pool[Math.floor(Math.random() * pool.length)];
-              }
-            }
-          }
-        }
-
-        const rootIdx = mergedSquare[0];
-        mergedSquare.forEach((cellIdx, pos) => {
-          if (pos === 0) {
-            g[cellIdx] = {
-              type: 'dreamcrown_root',
-              fert: 'none',
-              grownNormal: false,
-              span2x2: mergedSquare.slice(),
-              radiantVariant: chosenRadiant
-            };
-          } else {
-            g[cellIdx] = { type: 'dreamcrown_part', fert: 'none', grownNormal: false, rootIdx };
-          }
-        });
-        for (let i = 0; i < 9; i++) {
-          if (g[i].type === 'normal') g[i].grownNormal = true;
-        }
-        crownAdd = 1;
-        if (chosenRadiant) {
-          radiantAdd = 1;
-          msg = '🌈 焕彩染色成功！诞生「' + chosenRadiant.name + '」！';
-        } else {
-          msg = '🎉 四合一融合成功！诞生 2×2 梦幻果王！';
-        }
-      } else {
-        for (let i = 0; i < 9; i++) {
-          if (g[i].type === 'normal') g[i].grownNormal = true;
-        }
-        msg = hadFastPenalty
-          ? '未融合！速生肥严重拉低果王率，请改施「精品提质肥」'
-          : '今日未融合，点右侧「留母株重播普通苗」再刷一天';
-      }
-    } else if (diag.mode === 'plump_ready' || diag.mode === 'strange_ready') {
-      const targetType = diag.mode === 'plump_ready' ? 'plump' : 'strange';
-      let mutated = false;
-      for (let i = 0; i < 9; i++) {
-        if (g[i].type === 'normal') {
-          const chance = g[i].fert === 'quality' ? 0.42 : (g[i].fert === 'fast' ? 0.06 : 0.20);
-          if (!mutated && Math.random() < chance) {
-            g[i] = { type: targetType, fert: 'none', grownNormal: false };
-            mutated = true;
-          } else {
-            g[i].grownNormal = true;
-          }
-        }
-      }
-      msg = mutated
-        ? ('✨ 成功产出' + (targetType === 'plump' ? '「丰硕」' : '「奇异」') + '母株！请用铲子挖起勿采摘！')
-        : '普通株已成熟，可重播继续尝试（推荐施精品提质肥）';
-    } else {
-      this.showHint(msg);
-      return;
-    }
-
+    const { grid, outcome } = settleDay(rawGrid, currentCrop, plan,
+      radiantMode ? selectedRadiantMeta : null, Math.random);
+    const crown = outcome === 'radiant' || outcome === 'crown';
+    // 结算后不提供回退抽取。收获、重播和编辑各自可以撤销一步。
+    this._undo = null;
     this.setData({
-      rawGrid: g,
+      rawGrid: grid,
       simDay: this.data.simDay + 1,
-      crownHarvested: this.data.crownHarvested + crownAdd,
-      radiantHarvested: this.data.radiantHarvested + radiantAdd
+      crownHarvested: this.data.crownHarvested + (crown ? 1 : 0),
+      radiantHarvested: this.data.radiantHarvested + (outcome === 'radiant' ? 1 : 0)
     });
     this.refreshSimulatorView();
-    this.showHint(msg);
+    const messages = {
+      growing: '幼苗还在生长，继续模拟次日',
+      miss: this.data.canAdvance ? '今日未变异，还有幼苗在生长' : '本批已成熟，可重播普通苗',
+      plump: '培育出丰硕母株',
+      strange: '培育出奇异母株',
+      crown: '融合成功，获得梦幻果王',
+      radiant: '融合成功，获得焕彩果王'
+    };
+    this.showHint(messages[outcome]);
   },
 
   onSmartReplant() {
-    const hasGiant = this.data.rawGrid.some((c) => c.type === 'dreamcrown_root' || c.type === 'dreamcrown');
-    if (hasGiant) {
-      if (this.data.radiantMode && this.data.selectedRadiantMeta) {
-        this.applyRadiantGrid(this.data.selectedRadiantMeta.colorKey);
-        this.showHint('已收获果王，保留助长花重开一轮！');
-        return;
-      }
-      const targetPreset = this.data.crownSubLayout === 'stage3_3x3' ? 'stage3_3x3' : 'stage3_2x2';
-      this.applyPresetGrid(targetPreset);
-      this.showHint('已收获果王，并重新摆好果王阵！');
+    const grid = this.data.rawGrid.slice();
+    const { giant, replant } = planGrid(grid);
+    if (giant) {
+      const indices = giant.span2x2 || [grid.indexOf(giant)];
+      indices.forEach(i => { grid[i] = cell('empty'); });
+      this.changeGrid({
+        rawGrid: grid, activePreset: 'custom',
+        reuseLayout: giant.layout ? { indices, cells: giant.layout } : null
+      });
+      this.showHint('果王已收获，周围格子已保留');
       return;
     }
-    let cnt = 0;
-    const g = this.data.rawGrid.map((c) => {
-      if (c.type === 'normal') {
-        cnt++;
-        return { type: 'normal', fert: 'quality', grownNormal: false };
-      }
-      return Object.assign({}, c);
-    });
-    this.setData({ rawGrid: g });
-    this.refreshSimulatorView();
-    this.showHint(cnt > 0 ? ('已重播 ' + cnt + ' 株普通幼苗（提质肥），母株与花完好保留') : '当前无普通苗需重播');
+    if (!replant.length) {
+      this.showHint('暂无可重播的成熟普通苗');
+      return;
+    }
+    replant.forEach(i => { grid[i] = cell('normal'); });
+    this.changeGrid({ rawGrid: grid, activePreset: 'custom' });
+    this.showHint('已重播 ' + replant.length + ' 株普通苗，新苗未施肥');
+  },
+
+  onReuseLayout() {
+    const { rawGrid, reuseLayout } = this.data;
+    if (!reuseLayout || reuseLayout.indices.some(i => rawGrid[i].type !== 'empty')) return;
+    const grid = rawGrid.slice();
+    reuseLayout.indices.forEach((idx, pos) => { grid[idx] = reuseLayout.cells[pos]; });
+    this.changeGrid({ rawGrid: grid, activePreset: 'custom', reuseLayout: null });
+    this.showHint('已沿用原四格摆法和配肥');
   },
 
   // ==================== 2. 花卉配种规划器 ====================

@@ -1,0 +1,18 @@
+{
+  "commands": [
+    {
+      "name": "wxopen",
+      "script": [
+        "/bin/sh",
+        "-c",
+        "exec /Applications/wechatwebdevtools.app/Contents/MacOS/cli open --project \"$PWD\" \"$@\"",
+        "wxopen"
+      ],
+      "about": "用微信开发者工具打开当前工作树的小程序项目",
+      "help": "输入 /wxopen 即可打开当前项目。使用 macOS 默认安装位置的微信开发者工具。输入 /wxopen --help 可查看微信 CLI 的打开选项。",
+      "options": [
+        { "value": "--help", "about": "查看打开项目的命令说明" }
+      ]
+    }
+  ]
+}

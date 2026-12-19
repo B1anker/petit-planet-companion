@@ -114,19 +114,20 @@
       <!-- 九宫格交互实验田（首屏核心） -->
       <view class="grid-head-row">
         <view class="grid-status-text">
-          <text class="label-bold">第 {{simDay}} 天 · 果王 {{crownHarvested}}</text>
+          <text class="label-bold">第 {{simDay}} 天 · 本轮果王 {{crownHarvested}}</text>
           <text wx:if="{{radiantHarvested > 0}}" class="radiant-count-pill">含焕彩 {{radiantHarvested}}</text>
         </view>
         <view class="grid-head-actions">
+          <button class="grid-undo" disabled="{{!canUndo}}" bindtap="onUndoGrid">撤销</button>
           <view class="edit-toggle-btn {{editExpanded ? 'edit-toggle-on' : ''}}" bindtap="onToggleEditBrushes">
             {{editExpanded ? '✓ 完成编辑' : '✏️ 自由编辑'}}
           </view>
-          <text class="link-btn" bindtap="onClearGrid">清空</text>
         </view>
       </view>
 
       <view class="soil-grid-3x3">
-        <view wx:for="{{gridCellsView}}" wx:key="idx" class="soil-cell-v2 {{item.cellCls}}" style="{{item.gridStyle}}" data-idx="{{item.idx}}" bindtap="onTapCell">
+        <view wx:for="{{gridCellsView}}" wx:key="idx" class="soil-cell-v2 {{item.cellCls}}" style="{{item.gridStyle}}" data-idx="{{item.idx}}" aria-role="button" aria-label="{{item.ariaLabel}}" bindtap="onTapCell">
+          <text wx:if="{{!item.isGiant}}" class="cell-coord">{{item.coord}}</text>
           <text wx:if="{{item.fertBadge}}" class="pro-tag {{item.fertCls}}">{{item.fertBadge}}</text>
           <text wx:if="{{item.badgeIcon}}" class="cell-corner-badge {{item.isGiant ? 'badge-giant' : ''}}" style="{{item.badgeStyle}}">{{item.badgeIcon}}</text>
           <image wx:if="{{item.iconImg}}" class="{{item.isGiant ? 'cell-icon-giant' : 'cell-icon-img'}}" src="{{item.iconImg}}" mode="aspectFit"></image>
@@ -136,7 +137,13 @@
         </view>
       </view>
 
-      <!-- 默认折叠的自由编辑画笔抽屉：新手零负担，老手点「✏️ 自由编辑」展开自由试错 -->
+      <view class="grid-tools">
+        <button class="grid-action apply-example" bindtap="onApplyExample">重套示例</button>
+        <button class="grid-action clear-layout" bindtap="onClearGrid">清空布局</button>
+        <button class="grid-action reset-round" bindtap="onResetRound">重置本轮</button>
+      </view>
+
+      <!-- 折叠的自由编辑画笔 -->
       <view wx:if="{{editExpanded}}" class="brush-drawer">
         <view class="brush-head">种植画笔（选画笔后点上方格子修改）：</view>
         <view class="brush-grid-4x1">
@@ -147,7 +154,7 @@
           </view>
         </view>
 
-        <view class="brush-head">3 种肥料与铲除（每株一生限施 1 种）：</view>
+        <view class="brush-head">只给未成熟的普通苗施肥，重复施同种肥可取消。</view>
         <view class="brush-grid-4x1">
           <view wx:for="{{toolBrushes}}" wx:key="key" class="brush-btn {{item.tone}} {{activeBrush === item.key ? 'brush-btn-on' : ''}}" data-brush="{{item.key}}" bindtap="onSelectBrush">
             <text>{{item.icon}} {{item.label}}</text>
@@ -175,34 +182,37 @@
       </view>
 
       <view class="sim-btn-row">
-        <button class="btn-main {{radiantMode ? 'btn-radiant' : 'btn-indigo'}}" bindtap="onSimulateDawn">🌅 模拟次日 06:00 结算</button>
-        <button class="btn-main btn-emerald" bindtap="onSmartReplant">{{replantBtnText}}</button>
+        <button wx:if="{{reuseLayout}}" class="btn-main btn-indigo" bindtap="onReuseLayout">沿用四格摆法</button>
+        <button wx:else class="btn-main {{radiantMode ? 'btn-radiant' : 'btn-indigo'}}" disabled="{{!canAdvance}}" bindtap="onSimulateDawn">模拟次日 06:00</button>
+        <button class="btn-main btn-emerald" disabled="{{!canReplant}}" bindtap="onSmartReplant">{{replantBtnText}}</button>
       </view>
+      <view class="sim-note">模拟参数仅供演示，实际概率以游戏为准。进度仅在本页保留。</view>
     </view>
 
-    <!-- 折叠式：3 种肥料分工 & 丰硕/奇异/果王/焕彩实机规则速查 -->
+    <!-- 模拟规则与示例 -->
     <view class="card rules-card">
       <view class="rules-head" bindtap="toggleRulesCard">
-        <text class="rules-title">📖 3 种肥料区别 & 果王 / 焕彩染色实机规则</text>
+        <text class="rules-title">📖 肥料、果王与焕彩模拟说明</text>
         <text class="rules-toggle">{{rulesExpanded ? '收起 ▴' : '展开 ▾'}}</text>
       </view>
       <view wx:if="{{rulesExpanded}}" class="rules-body">
-        <view class="rules-sub">一、3 种肥料怎么选？（丰硕和奇异都用精品提质肥，靠摆法区分！）</view>
+        <view class="rules-sub">一、3 种肥料怎么选？</view>
         <view wx:for="{{fertilizerGuide}}" wx:key="key" class="fg-item {{item.cls}}">
           <view class="fg-top">
             <text class="fg-badge">{{item.badge}}</text>
             <text class="fg-en">{{item.en}}</text>
           </view>
-          <view class="fg-line">🪣 堆肥配方：{{item.compost}}</view>
-          <view class="fg-line">⚡ 实际效果：{{item.effect}}</view>
-          <view class="fg-line">🎯 使用建议：{{item.use}}</view>
+          <view class="fg-line">🪣 堆肥配方 · {{item.compost}}</view>
+          <view class="fg-line">⚡ {{item.effect}}</view>
+          <view class="fg-line">🎯 {{item.use}}</view>
         </view>
 
-        <view class="rules-sub">二、丰硕 / 奇异 / 梦幻果王 / 焕彩果王判定铁律</view>
-        <view class="rule-bullet">1. 【丰硕】同品种作物密集扎堆种（如 2×3 纯种）+ 精品提质肥 + 每日浇水。</view>
-        <view class="rule-bullet">2. 【奇异】不同品种相邻混种（周围异种越多概率越高）+ 精品提质肥 + 每日浇水。</view>
-        <view class="rule-bullet">3. 【2×2 梦幻果王（耕种 Lv.6）】种出成熟丰硕 + 奇异后切勿采摘！用铲子连根挖出摆进同一 2×2 四格，另两格种同种普通幼苗 + 提质肥，幼苗成熟瞬间有概率四合一融合成 2×2 巨型果王（未融合则只收割成熟普通苗重播）。</view>
-        <view class="rule-bullet">4. 【焕彩果王（耕种 Lv.12）】全部 17 种作物各有 4 款焕彩外观（共 68 款），售价可达多茬 540 币 / 单茬 270 币。在 2×2 果王阵旁紧邻种植对应助长色系（红/黄/蓝/紫/青绿）的成熟花朵即可诱发染色（具体花朵助长色系以游戏内花卡标注为准）。</view>
+        <view class="rules-sub">二、如何模拟一次培育？</view>
+        <view class="rule-bullet">1. 每点一次「模拟次日」推进一天。{{currentCrop.name}}普通苗通常在 {{currentCrop.growthDays}} 天后首次成熟。只有当天新成熟的苗参与判定。</view>
+        <view class="rule-bullet">2. 丰硕示例使用 6 株同种作物。奇异示例使用 3 株普通苗和 3 株异种，只有与异种相邻的普通苗参与，斜角也算相邻。</view>
+        <view class="rule-bullet">3. 合果王时，同一 2×2 内放入丰硕和奇异母株各 1 株、普通苗 2 株。未融合可重播区内已熟的普通苗，新苗需重新施肥。</view>
+        <view class="rule-bullet">4. 模拟焕彩时，在 2×2 旁放对应色系的助长花。重叠区域按实际花株数显示，融合时只看成功区域的邻花。</view>
+        <view class="rule-bullet">5. 切换作物和模板会保留本页草稿。「清空布局」保留天数与计数。「重置本轮」清除当前作物的全部草稿和计数，回到第 1 天。结算前可以撤销上一步编辑。</view>
       </view>
     </view>
 

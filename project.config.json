@@ -3,6 +3,14 @@
   "packOptions": {
     "ignore": [
       {
+        "value": "tests",
+        "type": "folder"
+      },
+      {
+        "value": "research",
+        "type": "folder"
+      },
+      {
         "value": "README_导入与提审指南.md",
         "type": "file"
       },

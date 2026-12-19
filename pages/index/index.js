@@ -987,7 +987,7 @@ Page({
 
   copyViralText() {
     const names = this.data.posterList.map((i) => '【' + i.nameZh + '】').join('、') || '【沐雪白虾】【珍稀海岸蟹】';
-    const text = '🌟S1沐雪季采集速报！当前（' + this.data.effectiveHourLabel + '）活跃物种：' + names + '！注意每日06:00刷新，种 2×2「梦幻果王」先升耕种 Lv.6，丰硕+奇异用铲子移栽勿采摘，冲果王用精品提质肥禁用速生肥！微信搜小程序【种星手帐】即可实时查时段、沐雪季与花卉果王~';
+    const text = '🌟S1沐雪季采集速报！当前（' + this.data.effectiveHourLabel + '）活跃物种：' + names + '！注意每日06:00刷新。果王摆法示例为丰硕和奇异母株各 1 株，搭配 2 株普通苗排成 2×2。微信搜小程序【种星手帐】即可实时查时段、沐雪季与花卉果王~';
     wx.setClipboardData({
       data: text,
       success() {
